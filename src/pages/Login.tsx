@@ -25,7 +25,10 @@ export default function Login() {
     setLoading(false);
 
     if (error) {
-      toast.error('Credenciales incorrectas. Verifica tu correo y contraseña.');
+      const msg = error.message?.includes('Email not confirmed')
+        ? 'Tu correo aún no ha sido confirmado. Revisa tu bandeja de entrada o contacta al administrador.'
+        : 'Credenciales incorrectas. Verifica tu correo y contraseña.';
+      toast.error(msg);
       return;
     }
 
