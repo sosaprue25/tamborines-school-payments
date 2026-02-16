@@ -38,29 +38,30 @@ export default function Register() {
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email: guardianData.email,
         password: guardianData.password,
-        options: { emailRedirectTo: window.location.origin },
+        options: { emailRedirectTo: window.location.origin, data: { full_name: guardianData.full_name } },
       });
-      if (authError) throw authError;
+      if (authError) {
+        if (authError.message.includes('already registered')) throw new Error('Este correo ya está registrado. Intenta iniciar sesión.');
+        throw new Error(authError.message);
+      }
       const userId = authData.user!.id;
 
-      await supabase.from('profiles').upsert({ id: userId, full_name: guardianData.full_name, email: guardianData.email, phone: guardianData.phone });
-      await supabase.from('user_roles').upsert({ user_id: userId, role: 'acudiente' });
+      const { error: regError } = await supabase.rpc('fn_complete_registration', {
+        _user_id: userId,
+        _full_name: guardianData.full_name,
+        _email: guardianData.email,
+        _phone: guardianData.phone,
+        _student_doc: studentData.document_id,
+        _student_name: studentData.full_name,
+        _student_grade: studentData.grade,
+        _relationship: guardianData.relationship,
+      });
+      if (regError) throw new Error('No se pudo completar el registro. Por favor contacta al administrador.');
 
-      const { data: student, error: sErr } = await supabase
-        .from('students')
-        .upsert({ document_id: studentData.document_id, full_name: studentData.full_name, grade: studentData.grade }, { onConflict: 'document_id' })
-        .select().single();
-      if (sErr) throw sErr;
-
-      await supabase.from('student_guardians').upsert(
-        { student_id: student.id, user_id: userId, relationship: guardianData.relationship, is_primary: true },
-        { onConflict: 'student_id,user_id' }
-      );
-
-      toast.success('¡Registro exitoso! Bienvenido.');
-      navigate('/panel');
+      toast.success('¡Registro exitoso! Revisa tu correo para confirmar la cuenta.');
+      navigate('/login');
     } catch (error: any) {
-      toast.error(error.message || 'Error al registrarse');
+      toast.error(error.message || 'Ocurrió un error al registrarse. Intenta de nuevo.');
     } finally { setLoading(false); }
   };
 
