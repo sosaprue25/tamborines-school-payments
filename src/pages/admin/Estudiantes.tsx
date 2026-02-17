@@ -19,7 +19,7 @@ export default function Estudiantes() {
   const [showDialog, setShowDialog] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [search, setSearch] = useState('');
-  const [form, setForm] = useState({ document_id: '', full_name: '', grade: '', teacher_id: '', enrollment_status: 'pendiente' });
+  const [form, setForm] = useState({ document_type: 'RC', document_id: '', full_name: '', grade: '', teacher_id: '', enrollment_status: 'pendiente' });
 
   useEffect(() => { load(); loadTeachers(); }, []);
 
@@ -49,13 +49,13 @@ export default function Estudiantes() {
 
   const openEdit = (item: any) => {
     setEditing(item);
-    setForm({ document_id: item.document_id, full_name: item.full_name, grade: item.grade || '', teacher_id: item.teacher_id || '', enrollment_status: item.enrollment_status });
+    setForm({ document_type: item.document_type || 'RC', document_id: item.document_id, full_name: item.full_name, grade: item.grade || '', teacher_id: item.teacher_id || '', enrollment_status: item.enrollment_status });
     setShowDialog(true);
   };
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ document_id: '', full_name: '', grade: '', teacher_id: '', enrollment_status: 'pendiente' });
+    setForm({ document_type: 'RC', document_id: '', full_name: '', grade: '', teacher_id: '', enrollment_status: 'pendiente' });
     setShowDialog(true);
   };
 
@@ -78,11 +78,17 @@ export default function Estudiantes() {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader><TableRow>
-                <TableHead>Documento</TableHead><TableHead>Nombre</TableHead><TableHead>Grado</TableHead>
-                <TableHead>Profesora</TableHead><TableHead>Estado</TableHead><TableHead>Acciones</TableHead>
+                <TableHead>Tipo Doc</TableHead>
+                <TableHead>Documento</TableHead>
+                <TableHead>Nombre</TableHead>
+                <TableHead>Grado</TableHead>
+                <TableHead>Profesora</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead>Acciones</TableHead>
               </TableRow></TableHeader>
               <TableBody>{filtered.map(s => (
                 <TableRow key={s.id}>
+                  <TableCell className="text-xs font-mono">{s.document_type || 'RC'}</TableCell>
                   <TableCell>{s.document_id}</TableCell>
                   <TableCell className="font-medium">{s.full_name}</TableCell>
                   <TableCell>{s.grade || '-'}</TableCell>
@@ -100,6 +106,17 @@ export default function Estudiantes() {
         <DialogContent>
           <DialogHeader><DialogTitle>{editing ? 'Editar' : 'Nuevo'} Estudiante</DialogTitle></DialogHeader>
           <div className="space-y-4">
+            <div>
+              <Label>Tipo de documento</Label>
+              <Select value={form.document_type} onValueChange={v => setForm({ ...form, document_type: v })}>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="RC">Registro Civil</SelectItem>
+                  <SelectItem value="TI">Tarjeta de Identidad</SelectItem>
+                  <SelectItem value="NUIP">NUIP</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             <div><Label>Documento *</Label><Input value={form.document_id} onChange={e => setForm({ ...form, document_id: e.target.value })} className="mt-1" /></div>
             <div><Label>Nombre completo *</Label><Input value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} className="mt-1" /></div>
             <div><Label>Grado</Label><Input value={form.grade} onChange={e => setForm({ ...form, grade: e.target.value })} className="mt-1" placeholder="Ej: Jardín" /></div>

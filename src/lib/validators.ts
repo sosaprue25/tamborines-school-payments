@@ -6,6 +6,7 @@ export const loginSchema = z.object({
 });
 
 export const studentStepSchema = z.object({
+  document_type: z.string().trim().min(1, 'Tipo de documento requerido'),
   document_id: z.string().trim().min(1, 'Documento requerido').max(20, 'Máximo 20 caracteres'),
   full_name: z.string().trim().min(1, 'Nombre requerido').max(100, 'Máximo 100 caracteres'),
   grade: z.string().trim().min(1, 'Grado requerido').max(50, 'Máximo 50 caracteres'),
@@ -15,6 +16,7 @@ export const guardianStepSchema = z.object({
   email: z.string().trim().email('Email inválido').max(255),
   password: z.string().min(6, 'Mínimo 6 caracteres').max(72),
   full_name: z.string().trim().min(1, 'Nombre requerido').max(100),
+  document_id: z.string().trim().min(1, 'Cédula requerida').max(20, 'Máximo 20 caracteres'),
   phone: z.string().trim().min(7, 'Teléfono requerido').max(20),
   relationship: z.string().trim().min(1, 'Parentesco requerido').max(50),
 });

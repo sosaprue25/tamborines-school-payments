@@ -9,6 +9,7 @@ import {
   LayoutDashboard, Upload, Users, CreditCard, BookOpen,
   GraduationCap, Menu, LogOut, UserCog,
 } from 'lucide-react';
+import logoTamborines from '@/assets/logo-tamborines.jpg';
 
 const guardianLinks = [
   { to: '/panel', label: 'Mi Panel', icon: LayoutDashboard },
@@ -65,7 +66,7 @@ export function Sidebar() {
   const NavContent = () => (
     <div className="flex flex-col h-full">
       <div className="p-4 flex items-center gap-3">
-        <img src="/logo-tamborines.jpg" alt="Tamborines" className="h-10 w-10 rounded-lg object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+        <img src={logoTamborines} alt="Tamborines" className="h-10 w-10 rounded-lg object-cover" />
         <div>
           <h2 className="font-extrabold text-sm leading-tight text-foreground">Hogar Infantil</h2>
           <p className="text-xs text-muted-foreground font-semibold">Tamborines</p>
@@ -125,7 +126,7 @@ export function Sidebar() {
             <NavContent />
           </SheetContent>
         </Sheet>
-        <img src="/logo-tamborines.jpg" alt="Logo" className="h-8 w-8 rounded-lg object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+        <img src={logoTamborines} alt="Logo" className="h-8 w-8 rounded-lg object-cover" />
         <span className="font-extrabold text-sm">Tamborines</span>
       </div>
 

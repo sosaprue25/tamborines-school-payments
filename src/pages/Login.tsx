@@ -9,9 +9,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { toast } from 'sonner';
+import logoTamborines from '@/assets/logo-tamborines.jpg';
 
 export default function Login() {
-  const { signIn, roles } = useAuth();
+  const { signIn } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
 
@@ -41,10 +42,9 @@ export default function Login() {
       <Card className="w-full max-w-md shadow-lg">
         <CardHeader className="text-center space-y-4 pb-2">
           <img
-            src="/logo-tamborines.jpg"
+            src={logoTamborines}
             alt="Hogar Infantil Tamborines"
             className="h-24 w-24 mx-auto rounded-2xl object-cover shadow-md"
-            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
           />
           <div>
             <h1 className="text-2xl font-extrabold text-foreground">Hogar Infantil Tamborines</h1>
