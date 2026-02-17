@@ -5,6 +5,8 @@ export const loginSchema = z.object({
   password: z.string().min(6, 'Mínimo 6 caracteres'),
 });
 
+
+
 export const studentStepSchema = z.object({
   document_type: z.string().trim().min(1, 'Tipo de documento requerido'),
   document_id: z.string().trim().min(1, 'Documento requerido').max(20, 'Máximo 20 caracteres'),
