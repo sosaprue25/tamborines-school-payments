@@ -128,7 +128,7 @@ export default function Conceptos() {
             </div>
             <div><Label>Monto ($) *</Label><Input type="number" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} className="mt-1" /></div>
             <div><Label>Fecha límite</Label><Input type="date" value={form.due_date} onChange={e => setForm({ ...form, due_date: e.target.value })} className="mt-1" /></div>
-            <Button className="w-full font-bold" onClick={save}>Guardar</Button>
+            <Button className="w-full font-bold text-center" onClick={save}>Guardar</Button>
           </div>
         </DialogContent>
       </Dialog>
