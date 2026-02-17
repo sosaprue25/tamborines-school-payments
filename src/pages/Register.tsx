@@ -8,8 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { Check } from 'lucide-react';
+import logoTamborines from '@/assets/logo-tamborines.jpg';
 
 export default function Register() {
   const navigate = useNavigate();
@@ -20,12 +22,12 @@ export default function Register() {
 
   const studentForm = useForm<StudentStepInput>({
     resolver: zodResolver(studentStepSchema),
-    defaultValues: studentData || { document_id: '', full_name: '', grade: '' },
+    defaultValues: studentData || { document_type: '', document_id: '', full_name: '', grade: '' },
   });
 
   const guardianForm = useForm<GuardianStepInput>({
     resolver: zodResolver(guardianStepSchema),
-    defaultValues: guardianData || { email: '', password: '', full_name: '', phone: '', relationship: '' },
+    defaultValues: guardianData || { email: '', password: '', full_name: '', document_id: '', phone: '', relationship: '' },
   });
 
   const handleStep1 = (data: StudentStepInput) => { setStudentData(data); setStep(2); };
@@ -51,6 +53,8 @@ export default function Register() {
         _full_name: guardianData.full_name,
         _email: guardianData.email,
         _phone: guardianData.phone,
+        _guardian_document_id: guardianData.document_id,
+        _student_doc_type: studentData.document_type,
         _student_doc: studentData.document_id,
         _student_name: studentData.full_name,
         _student_grade: studentData.grade,
@@ -58,7 +62,7 @@ export default function Register() {
       });
       if (regError) throw new Error('No se pudo completar el registro. Por favor contacta al administrador.');
 
-      toast.success('¡Registro exitoso! Revisa tu correo para confirmar la cuenta.');
+      toast.success('¡Registro exitoso! Tu cuenta será activada cuando el administrador asigne tu mensualidad.');
       navigate('/login');
     } catch (error: any) {
       toast.error(error.message || 'Ocurrió un error al registrarse. Intenta de nuevo.');
@@ -90,7 +94,7 @@ export default function Register() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-lg shadow-lg">
         <CardHeader className="text-center pb-2">
-          <img src="/logo-tamborines.jpg" alt="Logo" className="h-16 w-16 mx-auto rounded-xl object-cover shadow" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+          <img src={logoTamborines} alt="Hogar Infantil Tamborines" className="h-16 w-16 mx-auto rounded-xl object-cover shadow" />
           <h1 className="text-xl font-extrabold mt-2">Registro de Acudiente</h1>
           <StepIndicator />
         </CardHeader>
@@ -99,7 +103,22 @@ export default function Register() {
             <form onSubmit={studentForm.handleSubmit(handleStep1)} className="space-y-4">
               <h2 className="font-bold text-foreground">Paso 1: Datos del menor</h2>
               <div>
-                <Label>Documento de identidad</Label>
+                <Label>Tipo de documento</Label>
+                <Select 
+                  value={studentForm.watch('document_type')} 
+                  onValueChange={v => studentForm.setValue('document_type', v, { shouldValidate: true })}
+                >
+                  <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar tipo" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="RC">Registro Civil</SelectItem>
+                    <SelectItem value="TI">Tarjeta de Identidad</SelectItem>
+                    <SelectItem value="NUIP">NUIP</SelectItem>
+                  </SelectContent>
+                </Select>
+                {studentForm.formState.errors.document_type && <p className="text-sm text-destructive mt-1">{studentForm.formState.errors.document_type.message}</p>}
+              </div>
+              <div>
+                <Label>Número de documento</Label>
                 <Input {...studentForm.register('document_id')} placeholder="Número de documento" className="mt-1" />
                 {studentForm.formState.errors.document_id && <p className="text-sm text-destructive mt-1">{studentForm.formState.errors.document_id.message}</p>}
               </div>
@@ -124,6 +143,11 @@ export default function Register() {
                 <Label>Nombre completo</Label>
                 <Input {...guardianForm.register('full_name')} className="mt-1" />
                 {guardianForm.formState.errors.full_name && <p className="text-sm text-destructive mt-1">{guardianForm.formState.errors.full_name.message}</p>}
+              </div>
+              <div>
+                <Label>Cédula</Label>
+                <Input {...guardianForm.register('document_id')} placeholder="Número de cédula" className="mt-1" />
+                {guardianForm.formState.errors.document_id && <p className="text-sm text-destructive mt-1">{guardianForm.formState.errors.document_id.message}</p>}
               </div>
               <div>
                 <Label>Teléfono</Label>
@@ -157,6 +181,7 @@ export default function Register() {
               <h2 className="font-bold text-foreground">Paso 3: Confirmación</h2>
               <div className="bg-accent rounded-lg p-4 space-y-1.5 text-sm">
                 <h3 className="font-bold text-accent-foreground">Datos del menor</h3>
+                <p>Tipo Doc: <strong>{studentData?.document_type}</strong></p>
                 <p>Documento: <strong>{studentData?.document_id}</strong></p>
                 <p>Nombre: <strong>{studentData?.full_name}</strong></p>
                 <p>Grado: <strong>{studentData?.grade}</strong></p>
@@ -164,6 +189,7 @@ export default function Register() {
               <div className="bg-accent rounded-lg p-4 space-y-1.5 text-sm">
                 <h3 className="font-bold text-accent-foreground">Datos del acudiente</h3>
                 <p>Nombre: <strong>{guardianData?.full_name}</strong></p>
+                <p>Cédula: <strong>{guardianData?.document_id}</strong></p>
                 <p>Teléfono: <strong>{guardianData?.phone}</strong></p>
                 <p>Parentesco: <strong>{guardianData?.relationship}</strong></p>
                 <p>Correo: <strong>{guardianData?.email}</strong></p>
