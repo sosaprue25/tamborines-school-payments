@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { useForm } from 'react-hook-form';
@@ -12,9 +12,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Upload, ArrowLeft } from 'lucide-react';
+import { Upload, ArrowLeft, Clock } from 'lucide-react';
 import type { Student, PaymentConcept } from '@/lib/types';
-import { Link } from 'react-router-dom';
+import logoTamborines from '@/assets/logo-tamborines.jpg';
 
 export default function SubirComprobante() {
   const { user } = useAuth();
@@ -23,12 +23,38 @@ export default function SubirComprobante() {
   const [concepts, setConcepts] = useState<PaymentConcept[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [activated, setActivated] = useState(false);
 
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<PaymentUploadInput>({
     resolver: zodResolver(paymentUploadSchema),
   });
 
-  useEffect(() => { if (user) { loadStudents(); loadConcepts(); } }, [user]);
+  useEffect(() => { if (user) { checkActivation(); } }, [user]);
+
+  const checkActivation = async () => {
+    setChecking(true);
+    // Get student IDs linked to this guardian
+    const { data: links } = await supabase
+      .from('student_guardians')
+      .select('student_id')
+      .eq('user_id', user!.id);
+    
+    if (links && links.length > 0) {
+      const ids = links.map(l => l.student_id);
+      const { count } = await supabase
+        .from('student_charges')
+        .select('id', { count: 'exact', head: true })
+        .in('student_id', ids);
+      
+      if (count && count > 0) {
+        setActivated(true);
+        loadStudents();
+        loadConcepts();
+      }
+    }
+    setChecking(false);
+  };
 
   const loadStudents = async () => {
     const { data } = await supabase.from('student_guardians').select('students(id, full_name, document_id)').eq('user_id', user!.id);
@@ -80,6 +106,32 @@ export default function SubirComprobante() {
     } finally { setLoading(false); }
   };
 
+  if (checking) {
+    return <div className="flex items-center justify-center p-12"><div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
+  }
+
+  if (!activated) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <Card className="max-w-md w-full text-center">
+          <CardContent className="py-12 space-y-4">
+            <img src={logoTamborines} alt="Tamborines" className="h-20 w-20 mx-auto rounded-2xl object-cover shadow" />
+            <Clock className="h-12 w-12 text-warning mx-auto" />
+            <h2 className="text-xl font-extrabold">Cuenta Pendiente de Activación</h2>
+            <p className="text-muted-foreground text-sm">
+              Tu cuenta aún no ha sido activada. El administrador debe asignarte el valor de la mensualidad antes de que puedas subir comprobantes.
+            </p>
+            <Link to="/panel">
+              <Button variant="outline" className="mt-4">
+                <ArrowLeft className="h-4 w-4 mr-2" /> Volver al panel
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-2xl mx-auto space-y-4">
       <Link to="/panel" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground font-medium">
@@ -101,7 +153,7 @@ export default function SubirComprobante() {
               <Label>Concepto *</Label>
               <Select onValueChange={v => setValue('concept_id', v)}>
                 <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar concepto" /></SelectTrigger>
-                <SelectContent>{concepts.map(c => <SelectItem key={c.id} value={c.id}>{c.name} - ${Number(c.amount).toLocaleString('es-CO')}</SelectItem>)}</SelectContent>
+                <SelectContent>{concepts.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
               </Select>
               {errors.concept_id && <p className="text-sm text-destructive mt-1">{errors.concept_id.message}</p>}
             </div>
