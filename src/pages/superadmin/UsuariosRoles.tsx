@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { v4 as uuidv4 } from 'uuid';
 import { supabase } from '@/lib/supabase';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,7 +10,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Search, Plus, Trash2 } from 'lucide-react';
+import { Search, Plus, Trash2, XCircle } from 'lucide-react';
+  // Eliminar usuario completamente (roles, perfil y auth)
+  
 import type { AppRole } from '@/lib/types';
 
 export default function UsuariosRoles() {
@@ -18,10 +21,30 @@ export default function UsuariosRoles() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [showDialog, setShowDialog] = useState(false);
+  const [showAddUser, setShowAddUser] = useState(false);
+  const [addUserLoading, setAddUserLoading] = useState(false);
+  const [newUser, setNewUser] = useState({ full_name: '', email: '', phone: '', document_id: '', password: '' });
+  const [newUserRole, setNewUserRole] = useState('acudiente');
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [newRole, setNewRole] = useState<string>('');
 
   useEffect(() => { load(); }, []);
+
+  const deleteUser = async (userId: string) => {
+    if (!window.confirm('¿Seguro que deseas eliminar este usuario? Esta acción no se puede deshacer.')) return;
+    try {
+      const { error: roleError } = await supabase.from('user_roles').delete().eq('user_id', userId);
+      const { error: profileError } = await supabase.from('profiles').delete().eq('id', userId);
+      if (roleError || profileError) {
+        toast.error('Error al eliminar usuario');
+        return;
+      }
+      toast.success('Usuario eliminado');
+      await load();
+    } catch (err) {
+      toast.error('Error al eliminar usuario');
+    }
+  };
 
   const load = async () => {
     const [pRes, rRes] = await Promise.all([
@@ -67,17 +90,97 @@ export default function UsuariosRoles() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-extrabold">Gestión de Usuarios y Roles</h1>
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input placeholder="Buscar por nombre o correo..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
+      <div className="flex items-center gap-4 mb-2">
+        <Button variant="default" onClick={() => setShowAddUser(true)}>
+          <Plus className="h-4 w-4 mr-1" /> Agregar usuario
+        </Button>
+        <div className="relative max-w-sm flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input placeholder="Buscar por nombre o correo..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
+        </div>
       </div>
+            {/* Dialog para agregar usuario */}
+            <Dialog open={showAddUser} onOpenChange={setShowAddUser}>
+              <DialogContent>
+                <DialogHeader><DialogTitle>Agregar nuevo usuario</DialogTitle></DialogHeader>
+                <form
+                  className="space-y-4"
+                  onSubmit={async e => {
+                    e.preventDefault();
+                    setAddUserLoading(true);
+                    // Crear usuario en Supabase Auth
+                    const { data: authData, error: authError } = await supabase.auth.signUp({
+                      email: newUser.email,
+                      password: newUser.password,
+                      options: { data: { full_name: newUser.full_name } }
+                    });
+                    if (authError) { setAddUserLoading(false); toast.error(authError.message); return; }
+                    const newId = authData.user?.id;
+                    if (!newId) { setAddUserLoading(false); toast.error('No se pudo crear el usuario'); return; }
+                    // Insert profile con id (sin password)
+                    const { password, ...profileData } = newUser;
+                    const { error } = await supabase.from('profiles').insert([{ id: newId, ...profileData }]);
+                    if (error) { setAddUserLoading(false); toast.error(error.message); return; }
+                    // Insert role
+                    const { error: roleError } = await supabase.from('user_roles').insert([{ user_id: newId, role: newUserRole }]);
+                    if (roleError) {
+                      setAddUserLoading(false);
+                      toast.error('Usuario creado, pero error al asignar rol: ' + roleError.message);
+                      load();
+                      return;
+                    }
+                    setAddUserLoading(false);
+                    toast.success('Usuario y rol asignados');
+                    setShowAddUser(false);
+                    setNewUser({ full_name: '', email: '', phone: '', document_id: '', password: '' });
+                    setNewUserRole('acudiente');
+                    load();
+                  }}
+                >
+                  <div>
+                    <Label>Nombre completo</Label>
+                    <Input value={newUser.full_name} onChange={e => setNewUser({ ...newUser, full_name: e.target.value })} required className="mt-1" />
+                  </div>
+                  <div>
+                    <Label>Correo</Label>
+                    <Input type="email" value={newUser.email} onChange={e => setNewUser({ ...newUser, email: e.target.value })} required className="mt-1" />
+                  </div>
+                  <div>
+                    <Label>Contraseña</Label>
+                    <Input type="password" value={newUser.password} onChange={e => setNewUser({ ...newUser, password: e.target.value })} required className="mt-1" />
+                  </div>
+                  <div>
+                    <Label>Teléfono</Label>
+                    <Input value={newUser.phone} onChange={e => setNewUser({ ...newUser, phone: e.target.value })} className="mt-1" />
+                  </div>
+                  <div>
+                    <Label>Documento</Label>
+                    <Input value={newUser.document_id} onChange={e => setNewUser({ ...newUser, document_id: e.target.value })} className="mt-1" />
+                  </div>
+                  <div>
+                    <Label>Rol</Label>
+                    <Select value={newUserRole} onValueChange={setNewUserRole}>
+                      <SelectTrigger className="mt-1"><SelectValue placeholder="Elegir rol" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="acudiente">Acudiente</SelectItem>
+                        <SelectItem value="admin">Administrador</SelectItem>
+                        <SelectItem value="super_admin">Super Admin</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button type="submit" className="w-full font-bold" disabled={addUserLoading}>
+                    {addUserLoading ? 'Agregando...' : 'Agregar usuario'}
+                  </Button>
+                </form>
+              </DialogContent>
+            </Dialog>
       <Card>
         <CardContent className="pt-6">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader><TableRow>
                 <TableHead>Nombre</TableHead><TableHead>Correo</TableHead><TableHead>Teléfono</TableHead>
-                <TableHead>Roles</TableHead><TableHead>Acciones</TableHead>
+                <TableHead>Roles</TableHead><TableHead>Acciones</TableHead><TableHead>Eliminar</TableHead>
               </TableRow></TableHeader>
               <TableBody>{filtered.map(p => (
                 <TableRow key={p.id}>
@@ -100,6 +203,11 @@ export default function UsuariosRoles() {
                   <TableCell>
                     <Button size="sm" variant="outline" onClick={() => { setSelectedUser(p); setNewRole(''); setShowDialog(true); }}>
                       <Plus className="h-3 w-3 mr-1" /> Rol
+                    </Button>
+                  </TableCell>
+                  <TableCell>
+                    <Button size="sm" variant="destructive" onClick={() => deleteUser(p.id)} title="Eliminar usuario">
+                      <XCircle className="h-4 w-4" />
                     </Button>
                   </TableCell>
                 </TableRow>

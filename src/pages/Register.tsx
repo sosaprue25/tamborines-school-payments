@@ -70,7 +70,7 @@ export default function Register() {
 
       // Llama un RPC que acepte varios estudiantes, o inserta cada uno
       for (const student of students) {
-        const { error: regError } = await supabase.rpc('fn_complete_registration', {
+        const rpcPayload = {
           _user_id: userId,
           _full_name: guardianData.full_name,
           _email: guardianData.email,
@@ -79,10 +79,15 @@ export default function Register() {
           _student_doc_type: student.document_type,
           _student_doc: student.document_id,
           _student_name: student.full_name,
-          _student_grade: student.grade_id,
+          _student_grade: Number(student.grade_id),
           _relationship: guardianData.relationship,
-        });
-        if (regError) throw new Error('No se pudo completar el registro de uno de los estudiantes. Por favor contacta al administrador.');
+        };
+        // Mostrar los datos enviados para depuración
+        toast("Enviando al RPC:", { description: JSON.stringify(rpcPayload) });
+        console.log("Enviando al RPC fn_complete_registration:", rpcPayload);
+        const { data: regData, error: regError } = await supabase.rpc('fn_complete_registration', rpcPayload);
+        if (regError) throw new Error(regError.message);
+        if (regData && regData.ok === false && regData.error) throw new Error(regData.error);
       }
 
       toast.success('¡Registro exitoso! Tu cuenta será activada cuando el administrador asigne tu mensualidad.');
