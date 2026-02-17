@@ -25,6 +25,9 @@ export default function SubirComprobante() {
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
   const [activated, setActivated] = useState(false);
+  const [charges, setCharges] = useState<any[]>([]);
+  const [assignedAmount, setAssignedAmount] = useState<number | null>(null);
+  const [selectedStudentId, setSelectedStudentId] = useState<string>('');
 
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<PaymentUploadInput>({
     resolver: zodResolver(paymentUploadSchema),
@@ -143,7 +146,15 @@ export default function SubirComprobante() {
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
             <div>
               <Label>Estudiante *</Label>
-              <Select onValueChange={v => setValue('student_id', v)}>
+              <Select onValueChange={v => {
+                setValue('student_id', v);
+                setSelectedStudentId(v);
+                setAssignedAmount(null);
+                // Load charges for this student
+                supabase.from('student_charges').select('*, payment_concepts(name)').eq('student_id', v).then(({ data }) => {
+                  setCharges(data || []);
+                });
+              }}>
                 <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar estudiante" /></SelectTrigger>
                 <SelectContent>{students.map(s => <SelectItem key={s.id} value={s.id}>{s.full_name} ({s.document_id})</SelectItem>)}</SelectContent>
               </Select>
@@ -151,7 +162,17 @@ export default function SubirComprobante() {
             </div>
             <div>
               <Label>Concepto *</Label>
-              <Select onValueChange={v => setValue('concept_id', v)}>
+              <Select onValueChange={v => {
+                setValue('concept_id', v);
+                const charge = charges.find(c => c.concept_id === v);
+                if (charge) {
+                  const amt = Number(charge.amount_due);
+                  setAssignedAmount(amt);
+                  setValue('amount', amt);
+                } else {
+                  setAssignedAmount(null);
+                }
+              }}>
                 <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar concepto" /></SelectTrigger>
                 <SelectContent>{concepts.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
               </Select>
@@ -170,8 +191,15 @@ export default function SubirComprobante() {
               {errors.reason && <p className="text-sm text-destructive mt-1">{errors.reason.message}</p>}
             </div>
             <div>
-              <Label>Monto pagado ($) *</Label>
-              <Input type="number" step="100" min="1" {...register('amount', { valueAsNumber: true })} className="mt-1" placeholder="Ej: 150000" />
+              <Label>
+                Monto pagado ($) *
+                {assignedAmount !== null && (
+                  <span className="text-muted-foreground font-normal ml-2">
+                    — Mensualidad asignada: ${assignedAmount.toLocaleString('es-CO')}
+                  </span>
+                )}
+              </Label>
+              <Input type="number" step="any" {...register('amount', { valueAsNumber: true })} className="mt-1" placeholder="Ej: 150000" />
               {errors.amount && <p className="text-sm text-destructive mt-1">{errors.amount.message}</p>}
             </div>
             <div>
