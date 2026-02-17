@@ -26,6 +26,7 @@ const adminLinks = [
 
 const superAdminLinks = [
   { to: '/superadmin/usuarios-roles', label: 'Usuarios y Roles', icon: UserCog },
+  { to: '/superadmin/grados', label: 'Grados', icon: GraduationCap },
 ];
 
 function NavLink({ to, label, icon: Icon, active, onClick }: { to: string; label: string; icon: any; active: boolean; onClick?: () => void }) {
@@ -131,9 +132,14 @@ export function Sidebar() {
       </div>
 
       {/* Desktop sidebar */}
-      <aside className="hidden md:flex w-64 border-r bg-card flex-col min-h-screen shrink-0">
+      <aside className="hidden md:flex w-64 border-r bg-card flex-col h-screen shrink-0 fixed top-0 left-0 z-40">
         <NavContent />
       </aside>
+
+      {/* Wrapper para desplazar el contenido principal en desktop */}
+      <div className="md:pl-64">
+        {/* El resto de la app debe ir aquí, pero este wrapper debe estar en el layout principal */}
+      </div>
     </>
   );
 }

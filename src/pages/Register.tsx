@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useGrades } from '@/lib/useGrades';
 import { useNavigate, Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -17,12 +18,15 @@ export default function Register() {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
-  const [studentData, setStudentData] = useState<StudentStepInput | null>(null);
+  const [students, setStudents] = useState<StudentStepInput[]>([]);
+  const [currentStudent, setCurrentStudent] = useState<StudentStepInput | null>(null);
   const [guardianData, setGuardianData] = useState<GuardianStepInput | null>(null);
 
+
+  const { grades } = useGrades();
   const studentForm = useForm<StudentStepInput>({
     resolver: zodResolver(studentStepSchema),
-    defaultValues: studentData || { document_type: '', document_id: '', full_name: '', grade: '' },
+    defaultValues: currentStudent || { document_type: '', document_id: '', full_name: '', grade_id: '' },
   });
 
   const guardianForm = useForm<GuardianStepInput>({
@@ -30,11 +34,27 @@ export default function Register() {
     defaultValues: guardianData || { email: '', password: '', full_name: '', document_id: '', phone: '', relationship: '' },
   });
 
-  const handleStep1 = (data: StudentStepInput) => { setStudentData(data); setStep(2); };
+
+  // Agregar estudiante a la lista y limpiar el form
+  const handleAddStudent = (data: StudentStepInput) => {
+    setStudents(prev => [...prev, data]);
+    setCurrentStudent(null);
+    studentForm.reset({ document_type: '', document_id: '', full_name: '', grade_id: '' });
+  };
+
+  // Continuar al siguiente paso solo si hay al menos un estudiante
+  const handleStep1 = () => {
+    if (students.length === 0) {
+      toast.error('Agrega al menos un estudiante');
+      return;
+    }
+    setStep(2);
+  };
   const handleStep2 = (data: GuardianStepInput) => { setGuardianData(data); setStep(3); };
 
+
   const handleSubmit = async () => {
-    if (!studentData || !guardianData) return;
+    if (students.length === 0 || !guardianData) return;
     setLoading(true);
     try {
       const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -48,19 +68,22 @@ export default function Register() {
       }
       const userId = authData.user!.id;
 
-      const { error: regError } = await supabase.rpc('fn_complete_registration', {
-        _user_id: userId,
-        _full_name: guardianData.full_name,
-        _email: guardianData.email,
-        _phone: guardianData.phone,
-        _guardian_document_id: guardianData.document_id,
-        _student_doc_type: studentData.document_type,
-        _student_doc: studentData.document_id,
-        _student_name: studentData.full_name,
-        _student_grade: studentData.grade,
-        _relationship: guardianData.relationship,
-      });
-      if (regError) throw new Error('No se pudo completar el registro. Por favor contacta al administrador.');
+      // Llama un RPC que acepte varios estudiantes, o inserta cada uno
+      for (const student of students) {
+        const { error: regError } = await supabase.rpc('fn_complete_registration', {
+          _user_id: userId,
+          _full_name: guardianData.full_name,
+          _email: guardianData.email,
+          _phone: guardianData.phone,
+          _guardian_document_id: guardianData.document_id,
+          _student_doc_type: student.document_type,
+          _student_doc: student.document_id,
+          _student_name: student.full_name,
+          _student_grade: student.grade_id,
+          _relationship: guardianData.relationship,
+        });
+        if (regError) throw new Error('No se pudo completar el registro de uno de los estudiantes. Por favor contacta al administrador.');
+      }
 
       toast.success('¡Registro exitoso! Tu cuenta será activada cuando el administrador asigne tu mensualidad.');
       navigate('/login');
@@ -100,40 +123,63 @@ export default function Register() {
         </CardHeader>
         <CardContent className="pt-4">
           {step === 1 && (
-            <form onSubmit={studentForm.handleSubmit(handleStep1)} className="space-y-4">
-              <h2 className="font-bold text-foreground">Paso 1: Datos del menor</h2>
-              <div>
-                <Label>Tipo de documento</Label>
-                <Select 
-                  value={studentForm.watch('document_type')} 
-                  onValueChange={v => studentForm.setValue('document_type', v, { shouldValidate: true })}
-                >
-                  <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar tipo" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="RC">Registro Civil</SelectItem>
-                    <SelectItem value="TI">Tarjeta de Identidad</SelectItem>
-                    <SelectItem value="NUIP">NUIP</SelectItem>
-                  </SelectContent>
-                </Select>
-                {studentForm.formState.errors.document_type && <p className="text-sm text-destructive mt-1">{studentForm.formState.errors.document_type.message}</p>}
-              </div>
-              <div>
-                <Label>Número de documento</Label>
-                <Input {...studentForm.register('document_id')} placeholder="Número de documento" className="mt-1" />
-                {studentForm.formState.errors.document_id && <p className="text-sm text-destructive mt-1">{studentForm.formState.errors.document_id.message}</p>}
-              </div>
-              <div>
-                <Label>Nombre completo del menor</Label>
-                <Input {...studentForm.register('full_name')} className="mt-1" />
-                {studentForm.formState.errors.full_name && <p className="text-sm text-destructive mt-1">{studentForm.formState.errors.full_name.message}</p>}
-              </div>
-              <div>
-                <Label>Grado</Label>
-                <Input {...studentForm.register('grade')} placeholder="Ej: Jardín, Pre-jardín" className="mt-1" />
-                {studentForm.formState.errors.grade && <p className="text-sm text-destructive mt-1">{studentForm.formState.errors.grade.message}</p>}
-              </div>
-              <Button type="submit" className="w-full font-bold">Siguiente →</Button>
-            </form>
+            <div className="space-y-4">
+              <h2 className="font-bold text-foreground">Paso 1: Datos de los menores</h2>
+              <form onSubmit={studentForm.handleSubmit(handleAddStudent)} className="space-y-4 border-b pb-4 mb-4">
+                <div>
+                  <Label>Tipo de documento</Label>
+                  <Select 
+                    value={studentForm.watch('document_type')} 
+                    onValueChange={v => studentForm.setValue('document_type', v, { shouldValidate: true })}
+                  >
+                    <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar tipo" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="RC">Registro Civil</SelectItem>
+                      <SelectItem value="TI">Tarjeta de Identidad</SelectItem>
+                      <SelectItem value="NUIP">NUIP</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {studentForm.formState.errors.document_type && <p className="text-sm text-destructive mt-1">{studentForm.formState.errors.document_type.message}</p>}
+                </div>
+                <div>
+                  <Label>Número de documento</Label>
+                  <Input {...studentForm.register('document_id')} placeholder="Número de documento" className="mt-1" />
+                  {studentForm.formState.errors.document_id && <p className="text-sm text-destructive mt-1">{studentForm.formState.errors.document_id.message}</p>}
+                </div>
+                <div>
+                  <Label>Nombre completo del menor</Label>
+                  <Input {...studentForm.register('full_name')} className="mt-1" />
+                  {studentForm.formState.errors.full_name && <p className="text-sm text-destructive mt-1">{studentForm.formState.errors.full_name.message}</p>}
+                </div>
+                <div>
+                  <Label>Grado</Label>
+                  <select
+                    className="border rounded px-2 py-1 text-sm mt-1 w-full"
+                    {...studentForm.register('grade_id', { required: true })}
+                    value={studentForm.watch('grade_id')}
+                    onChange={e => studentForm.setValue('grade_id', e.target.value, { shouldValidate: true })}
+                  >
+                    <option value="">Selecciona un grado...</option>
+                    {grades.map(g => (
+                      <option key={g.id} value={g.id}>{g.name}</option>
+                    ))}
+                  </select>
+                  {studentForm.formState.errors.grade_id && <p className="text-sm text-destructive mt-1">{studentForm.formState.errors.grade_id.message}</p>}
+                </div>
+                <Button type="submit" className="w-full font-bold">Agregar estudiante</Button>
+              </form>
+              {students.length > 0 && (
+                <div className="mb-4">
+                  <h3 className="font-bold mb-2">Estudiantes agregados:</h3>
+                  <ul className="list-disc pl-5 space-y-1">
+                    {students.map((s, i) => (
+                      <li key={i} className="text-sm">{s.full_name} — {s.document_type} {s.document_id} — {grades.find(g => g.id === s.grade_id)?.name || 'Sin asignar'}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <Button onClick={handleStep1} className="w-full font-bold">Siguiente →</Button>
+            </div>
           )}
 
           {step === 2 && (
@@ -180,11 +226,14 @@ export default function Register() {
             <div className="space-y-4">
               <h2 className="font-bold text-foreground">Paso 3: Confirmación</h2>
               <div className="bg-accent rounded-lg p-4 space-y-1.5 text-sm">
-                <h3 className="font-bold text-accent-foreground">Datos del menor</h3>
-                <p>Tipo Doc: <strong>{studentData?.document_type}</strong></p>
-                <p>Documento: <strong>{studentData?.document_id}</strong></p>
-                <p>Nombre: <strong>{studentData?.full_name}</strong></p>
-                <p>Grado: <strong>{studentData?.grade}</strong></p>
+                <h3 className="font-bold text-accent-foreground">Estudiantes</h3>
+                <ul className="list-disc pl-5 space-y-1">
+                  {students.map((s, i) => (
+                    <li key={i}>
+                      {s.full_name} — {s.document_type} {s.document_id} — {grades.find(g => g.id === s.grade_id)?.name || 'Sin asignar'}
+                    </li>
+                  ))}
+                </ul>
               </div>
               <div className="bg-accent rounded-lg p-4 space-y-1.5 text-sm">
                 <h3 className="font-bold text-accent-foreground">Datos del acudiente</h3>

@@ -16,6 +16,7 @@ import Estudiantes from "./pages/admin/Estudiantes";
 import Conceptos from "./pages/admin/Conceptos";
 import Profesores from "./pages/admin/Profesores";
 import UsuariosRoles from "./pages/superadmin/UsuariosRoles";
+import Grados from "./pages/superadmin/Grados";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -54,7 +55,9 @@ const App = () => (
             <Route path="/admin/conceptos" element={<ProtectedRoute allowedRoles={['admin', 'super_admin']}><Conceptos /></ProtectedRoute>} />
             <Route path="/admin/profesores" element={<ProtectedRoute allowedRoles={['admin', 'super_admin']}><Profesores /></ProtectedRoute>} />
 
+
             <Route path="/superadmin/usuarios-roles" element={<ProtectedRoute allowedRoles={['super_admin']}><UsuariosRoles /></ProtectedRoute>} />
+            <Route path="/superadmin/grados" element={<ProtectedRoute allowedRoles={['super_admin']}><Grados /></ProtectedRoute>} />
 
             <Route path="*" element={<NotFound />} />
           </Routes>

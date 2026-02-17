@@ -9,7 +9,7 @@ export const studentStepSchema = z.object({
   document_type: z.string().trim().min(1, 'Tipo de documento requerido'),
   document_id: z.string().trim().min(1, 'Documento requerido').max(20, 'Máximo 20 caracteres'),
   full_name: z.string().trim().min(1, 'Nombre requerido').max(100, 'Máximo 100 caracteres'),
-  grade: z.string().trim().min(1, 'Grado requerido').max(50, 'Máximo 50 caracteres'),
+  grade_id: z.string().trim().min(1, 'Grado requerido').max(50, 'Máximo 50 caracteres'),
 });
 
 export const guardianStepSchema = z.object({
@@ -23,7 +23,16 @@ export const guardianStepSchema = z.object({
 
 export const paymentUploadSchema = z.object({
   student_id: z.string().uuid('Seleccione estudiante'),
-  concept_id: z.string().uuid('Seleccione concepto'),
+  concept_id: z.string()
+    .refine(
+      val => {
+        // Permitir uno o varios UUIDs separados por coma
+        if (!val) return false;
+        const ids = val.split(',').map(s => s.trim());
+        return ids.length > 0 && ids.every(id => /^[0-9a-fA-F-]{36}$/.test(id));
+      },
+      { message: 'Seleccione al menos un concepto válido' }
+    ),
   reason: z.enum(['mensualidad', 'inscripcion', 'otro']),
   amount: z.number().positive('El monto debe ser mayor a 0'),
   note: z.string().max(500).optional(),

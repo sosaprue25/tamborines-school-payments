@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useGrades } from '@/lib/useGrades';
 import { supabase } from '@/lib/supabase';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -28,12 +29,33 @@ export default function Estudiantes() {
   const [concepts, setConcepts] = useState<any[]>([]);
   const [feeForm, setFeeForm] = useState({ concept_id: '', amount: '' });
   const [search, setSearch] = useState('');
-  const [form, setForm] = useState({ document_type: 'RC', document_id: '', full_name: '', grade: '', teacher_id: '', enrollment_status: 'pendiente' });
+  const [form, setForm] = useState({
+    document_type: 'RC',
+    document_id: '',
+    full_name: '',
+    grade_id: '',
+    teacher_id: '',
+    enrollment_status: 'pendiente'
+  });
+  const { grades, loading: gradesLoading } = useGrades();
+  const [pagosAprobados, setPagosAprobados] = useState<number | null>(null);
+
+  // Estado financiero global para la tabla
+  const [finanzas, setFinanzas] = useState<Record<string, {
+    estado: 'paz' | 'deuda' | 'sin-cargos' | null;
+    totales: { facturado: number; pagado: number; saldo: number };
+    ultimoMesPagado?: { month: number; year: number } | null;
+    siguienteMesPagar?: { month: number; year: number } | null;
+    guardianName?: string;
+  }>>({});
 
   useEffect(() => { load(); loadTeachers(); loadConcepts(); }, []);
 
   const load = async () => {
-    const { data } = await supabase.from('students').select('*, teachers(full_name)').order('full_name');
+    const { data } = await supabase
+      .from('students')
+      .select('*, teachers(full_name), grades(name)')
+      .order('full_name');
     setItems(data || []);
     setLoading(false);
   };
@@ -49,7 +71,14 @@ export default function Estudiantes() {
   };
 
   const save = async () => {
-    if (!form.document_id.trim() || !form.full_name.trim()) { toast.error('Documento y nombre son requeridos'); return; }
+    if (!form.document_id.trim() || !form.full_name.trim()) {
+      toast.error('Documento y nombre son requeridos');
+      return;
+    }
+    if (!form.grade_id) {
+      toast.error('Selecciona un grado');
+      return;
+    }
     const payload = { ...form, teacher_id: form.teacher_id || null };
     if (editing) {
       const { error } = await supabase.from('students').update(payload).eq('id', editing.id);
@@ -58,18 +87,28 @@ export default function Estudiantes() {
       const { error } = await supabase.from('students').insert(payload);
       if (error) { toast.error(error.message); return; }
     }
-    toast.success('Guardado'); setShowEditDialog(false); setEditing(null); load();
+    toast.success('Guardado');
+    setShowEditDialog(false);
+    setEditing(null);
+    load();
   };
 
   const openEdit = (item: any) => {
     setEditing(item);
-    setForm({ document_type: item.document_type || 'RC', document_id: item.document_id, full_name: item.full_name, grade: item.grade || '', teacher_id: item.teacher_id || '', enrollment_status: item.enrollment_status });
+    setForm({
+      document_type: item.document_type || 'RC',
+      document_id: item.document_id,
+      full_name: item.full_name,
+      grade_id: item.grade_id || '',
+      teacher_id: item.teacher_id || '',
+      enrollment_status: item.enrollment_status
+    });
     setShowEditDialog(true);
   };
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ document_type: 'RC', document_id: '', full_name: '', grade: '', teacher_id: '', enrollment_status: 'pendiente' });
+    setForm({ document_type: 'RC', document_id: '', full_name: '', grade_id: '', teacher_id: '', enrollment_status: 'pendiente' });
     setShowEditDialog(true);
   };
 
@@ -77,20 +116,27 @@ export default function Estudiantes() {
     setDetailStudent(student);
     setShowDetailDialog(true);
 
-    // Load guardian info
     const { data: guardians } = await supabase
       .from('student_guardians')
       .select('relationship, user_id, profiles(full_name, email, phone, document_id)')
       .eq('student_id', student.id);
     setGuardianInfo(guardians || []);
 
-    // Load charges
     const { data: charges } = await supabase
       .from('student_charges')
-      .select('*, payment_concepts(name, code)')
+      .select('*, payment_concepts(name, code, month, year)')
       .eq('student_id', student.id)
       .order('created_at', { ascending: false });
     setChargesInfo(charges || []);
+
+    const { data: pagos } = await supabase
+      .from('payments')
+      .select('amount, status')
+      .eq('student_id', student.id);
+    const totalAprobados = (pagos || [])
+      .filter(p => p.status === 'pago_revisado')
+      .reduce((s, p) => s + Number(p.amount), 0);
+    setPagosAprobados(totalAprobados);
   };
 
   const openFeeDialog = (student: any) => {
@@ -113,16 +159,11 @@ export default function Estudiantes() {
       amount_paid: 0,
       status: 'pendiente',
     });
+    if (error) { toast.error(error.message); return; }
 
-    if (error) {
-      toast.error(error.message); return;
-    }
     toast.success(`Mensualidad de $${amount.toLocaleString('es-CO')} asignada a ${feeStudent.full_name}`);
     setShowFeeDialog(false);
-    // Refresh detail if open
-    if (detailStudent?.id === feeStudent.id) {
-      openDetail(feeStudent);
-    }
+    if (detailStudent?.id === feeStudent.id) openDetail(feeStudent);
   };
 
   const assignAllMonths = async () => {
@@ -132,11 +173,9 @@ export default function Estudiantes() {
     const amount = Number(feeForm.amount);
     if (amount <= 0) { toast.error('El monto debe ser mayor a 0'); return; }
 
-    // Get all mensualidad concepts
     const monthConcepts = concepts.filter(c => c.concept_type === 'mensualidad');
     if (monthConcepts.length === 0) { toast.error('No hay conceptos de mensualidad creados'); return; }
 
-    // Check existing charges to avoid duplicates
     const { data: existing } = await supabase
       .from('student_charges')
       .select('concept_id')
@@ -153,79 +192,255 @@ export default function Estudiantes() {
         status: 'pendiente' as const,
       }));
 
-    if (toInsert.length === 0) {
-      toast.info('Todos los meses ya están asignados'); return;
-    }
+    if (toInsert.length === 0) { toast.info('Todos los meses ya están asignados'); return; }
 
     const { error } = await supabase.from('student_charges').insert(toInsert);
     if (error) { toast.error(error.message); return; }
 
     toast.success(`${toInsert.length} meses asignados a ${feeStudent.full_name} con $${amount.toLocaleString('es-CO')} c/u`);
     setShowFeeDialog(false);
-    if (detailStudent?.id === feeStudent.id) {
-      openDetail(feeStudent);
-    }
+    if (detailStudent?.id === feeStudent.id) openDetail(feeStudent);
   };
 
-  const filtered = items.filter(i => i.full_name.toLowerCase().includes(search.toLowerCase()) || i.document_id.includes(search));
+  const filtered = items.filter(i =>
+    i.full_name.toLowerCase().includes(search.toLowerCase()) ||
+    i.document_id.includes(search)
+  );
 
-  if (loading) return <div className="flex items-center justify-center p-12"><div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
+  useEffect(() => {
+    let ignore = false;
+    async function fetchAllFinanzas() {
+      const results: typeof finanzas = {};
+
+      for (const s of items) {
+        if (!(s.full_name.toLowerCase().includes(search.toLowerCase()) || s.document_id.includes(search))) continue;
+
+        const { data: charges } = await supabase
+          .from('student_charges')
+          .select('*, payment_concepts(month, year)')
+          .eq('student_id', s.id);
+
+        const { data: payments } = await supabase
+          .from('payments')
+          .select('amount, status')
+          .eq('student_id', s.id);
+
+        if (!charges) {
+          results[s.id] = {
+            estado: null,
+            totales: { facturado: 0, pagado: 0, saldo: 0 },
+            ultimoMesPagado: null,
+            siguienteMesPagar: null,
+            guardianName: '-'
+          };
+          continue;
+        }
+
+        // Ordenar cargos por año/mes (enero primero)
+        const sortedCharges = [...charges].sort((a, b) => {
+          const ay = a.payment_concepts?.year || 0;
+          const by = b.payment_concepts?.year || 0;
+          if (ay !== by) return ay - by;
+          const am = a.payment_concepts?.month || 0;
+          const bm = b.payment_concepts?.month || 0;
+          return am - bm;
+        });
+
+        const totalDue = sortedCharges.reduce((sum, c) => sum + Number(c.amount_due), 0);
+        const totalPaid = sortedCharges.reduce((sum, c) => sum + Number(c.amount_paid), 0);
+
+        const pagosAprobadosTotal = (payments || [])
+          .filter(p => p.status === 'pago_revisado')
+          .reduce((s, p) => s + Number(p.amount), 0);
+
+        const totalPaidFinal = Math.max(totalPaid, pagosAprobadosTotal);
+
+        // Calcular último mes pagado y siguiente a pagar
+        let acumulado = 0;
+        let ultimoMesPagado: { month: number; year: number } | null = null;
+        let siguienteMesPagar: { month: number; year: number } | null = null;
+
+        for (let i = 0; i < sortedCharges.length; i++) {
+          acumulado += Number(sortedCharges[i].amount_due);
+          if (totalPaidFinal >= acumulado) {
+            ultimoMesPagado = sortedCharges[i].payment_concepts;
+          } else {
+            if (siguienteMesPagar === null) {
+              siguienteMesPagar = sortedCharges[i].payment_concepts;
+            }
+          }
+        }
+
+        // Si pagó todos los cargos, el siguiente es el mes posterior al último cargo
+        if (!siguienteMesPagar && sortedCharges.length > 0 && ultimoMesPagado) {
+          const last = sortedCharges[sortedCharges.length - 1].payment_concepts;
+          if (last) {
+            let nextMonth = last.month + 1;
+            let nextYear = last.year;
+            if (nextMonth > 12) { nextMonth = 1; nextYear++; }
+            siguienteMesPagar = { month: nextMonth, year: nextYear };
+          }
+        }
+
+        // Si no hay ningún cargo cubierto, el primero es el siguiente a pagar
+        if (!siguienteMesPagar && sortedCharges.length > 0) {
+          siguienteMesPagar = sortedCharges[0].payment_concepts;
+        }
+
+        const now = new Date();
+        const currentMonth = now.getMonth() + 1;
+        const currentYear = now.getFullYear();
+
+        const cargoMesActual = sortedCharges.find(c =>
+          c.payment_concepts?.month === currentMonth && c.payment_concepts?.year === currentYear
+        );
+
+        let cubiertoMesActual = false;
+        if (cargoMesActual) {
+          let acumulado2 = 0;
+          for (let i = 0; i < sortedCharges.length; i++) {
+            acumulado2 += Number(sortedCharges[i].amount_due);
+            if (sortedCharges[i].id === cargoMesActual.id) {
+              cubiertoMesActual = totalPaidFinal >= acumulado2;
+              break;
+            }
+          }
+        }
+
+        const balance = totalDue - totalPaidFinal;
+        let estado: 'paz' | 'deuda' | 'sin-cargos';
+        if (totalDue === 0) estado = 'sin-cargos';
+        else if (cubiertoMesActual || (balance <= 0 && totalDue > 0)) estado = 'paz';
+        else estado = 'deuda';
+
+        results[s.id] = {
+          estado,
+          totales: { facturado: totalDue, pagado: totalPaidFinal, saldo: Math.max(0, balance) },
+          ultimoMesPagado,
+          siguienteMesPagar,
+          guardianName: '-'
+        };
+      }
+
+      if (!ignore) setFinanzas(results);
+    }
+
+    fetchAllFinanzas();
+    return () => { ignore = true; };
+  }, [items, search]);
+
+  if (loading) return (
+    <div className="flex items-center justify-center p-12">
+      <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
 
   return (
     <div className="space-y-6">
+
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <h1 className="text-2xl font-extrabold">Estudiantes</h1>
-        <Button onClick={openCreate} className="font-bold"><Plus className="h-4 w-4 mr-2" /> Nuevo Estudiante</Button>
+        <Button onClick={openCreate} className="font-bold">
+          <Plus className="h-4 w-4 mr-2" /> Nuevo Estudiante
+        </Button>
       </div>
+
+      {/* Search */}
       <div className="relative max-w-sm">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input placeholder="Buscar por nombre o documento..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
+        <Input
+          placeholder="Buscar por nombre o documento..."
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          className="pl-9"
+        />
       </div>
+
+      {/* Table */}
       <Card>
-        <CardContent className="pt-6">
+        <CardContent className="p-0">
           <div className="overflow-x-auto">
             <Table>
-              <TableHeader><TableRow>
-                <TableHead>Tipo Doc</TableHead>
-                <TableHead>Documento</TableHead>
-                <TableHead>Nombre</TableHead>
-                <TableHead>Grado</TableHead>
-                <TableHead>Profesora</TableHead>
-                <TableHead>Estado</TableHead>
-                <TableHead>Acciones</TableHead>
-              </TableRow></TableHeader>
-              <TableBody>{filtered.map(s => (
-                <TableRow key={s.id}>
-                  <TableCell className="text-xs font-mono">{s.document_type || 'RC'}</TableCell>
-                  <TableCell>{s.document_id}</TableCell>
-                  <TableCell className="font-medium">{s.full_name}</TableCell>
-                  <TableCell>{s.grade || '-'}</TableCell>
-                  <TableCell>{s.teachers?.full_name || 'Sin asignar'}</TableCell>
-                  <TableCell><StatusBadge status={s.enrollment_status} /></TableCell>
-                  <TableCell>
-                    <div className="flex gap-1">
-                      <Button size="sm" variant="ghost" onClick={() => openDetail(s)} title="Ver detalle">
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => openEdit(s)} title="Editar">
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => openFeeDialog(s)} title="Asignar mensualidad" className="text-xs gap-1">
-                        <DollarSign className="h-3.5 w-3.5" /> Asignar
-                      </Button>
-                    </div>
-                  </TableCell>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Tipo Doc</TableHead>
+                  <TableHead>Documento</TableHead>
+                  <TableHead>Nombre</TableHead>
+                  <TableHead>Grado</TableHead>
+                  <TableHead>Acudiente</TableHead>
+                  <TableHead className="text-right">Facturado</TableHead>
+                  <TableHead className="text-right">Pagado</TableHead>
+                  <TableHead className="text-right">Pendiente</TableHead>
+                  <TableHead>Último mes pagado</TableHead>
+                  <TableHead>Siguiente a pagar</TableHead>
+                  <TableHead>Estado</TableHead>
+                  <TableHead>Acciones</TableHead>
                 </TableRow>
-              ))}</TableBody>
+              </TableHeader>
+              <TableBody>
+                {filtered.map(s => {
+                  const fin = finanzas[s.id] || {
+                    estado: null,
+                    totales: { facturado: 0, pagado: 0, saldo: 0 },
+                    ultimoMesPagado: null,
+                    siguienteMesPagar: null,
+                    guardianName: '-'
+                  };
+                  return (
+                    <TableRow key={s.id}>
+                      <TableCell className="text-xs font-mono">{s.document_type || 'RC'}</TableCell>
+                      <TableCell>{s.document_id}</TableCell>
+                      <TableCell className="font-medium">{s.full_name}</TableCell>
+                      <TableCell>{s.grades?.name || '-'}</TableCell>
+                      <TableCell className="text-sm">{fin.guardianName}</TableCell>
+                      <TableCell className="text-right">${fin.totales.facturado.toLocaleString('es-CO')}</TableCell>
+                      <TableCell className="text-right text-primary font-medium">${fin.totales.pagado.toLocaleString('es-CO')}</TableCell>
+                      <TableCell className="text-right font-medium">${fin.totales.saldo.toLocaleString('es-CO')}</TableCell>
+                      <TableCell>
+                        {fin.ultimoMesPagado
+                          ? `${fin.ultimoMesPagado.month.toString().padStart(2, '0')}/${fin.ultimoMesPagado.year}`
+                          : '-'}
+                      </TableCell>
+                      <TableCell>
+                        {fin.siguienteMesPagar
+                          ? `${fin.siguienteMesPagar.month.toString().padStart(2, '0')}/${fin.siguienteMesPagar.year}`
+                          : '-'}
+                      </TableCell>
+                      <TableCell>
+                        {fin.estado === 'paz' && <span className="font-extrabold text-primary text-sm">Paz y Salvo</span>}
+                        {fin.estado === 'deuda' && <span className="font-extrabold text-destructive text-sm">Con Deuda</span>}
+                        {fin.estado === 'sin-cargos' && <span className="font-bold text-muted-foreground text-sm">Sin cargos</span>}
+                        {fin.estado === null && <span className="text-muted-foreground text-xs">Cargando...</span>}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex gap-1">
+                          <Button size="sm" variant="ghost" onClick={() => openDetail(s)} title="Ver detalle">
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => openEdit(s)} title="Editar">
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => openFeeDialog(s)} title="Asignar mensualidad" className="text-xs gap-1">
+                            <DollarSign className="h-3.5 w-3.5" /> Asignar
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
             </Table>
           </div>
         </CardContent>
       </Card>
 
-      {/* Edit/Create Dialog */}
+      {/* ── Edit / Create Dialog ─────────────────────────────── */}
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{editing ? 'Editar' : 'Nuevo'} Estudiante</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{editing ? 'Editar' : 'Nuevo'} Estudiante</DialogTitle>
+          </DialogHeader>
           <div className="space-y-4">
             <div>
               <Label>Tipo de documento</Label>
@@ -238,15 +453,35 @@ export default function Estudiantes() {
                 </SelectContent>
               </Select>
             </div>
-            <div><Label>Documento *</Label><Input value={form.document_id} onChange={e => setForm({ ...form, document_id: e.target.value })} className="mt-1" /></div>
-            <div><Label>Nombre completo *</Label><Input value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} className="mt-1" /></div>
-            <div><Label>Grado</Label><Input value={form.grade} onChange={e => setForm({ ...form, grade: e.target.value })} className="mt-1" placeholder="Ej: Jardín" /></div>
+            <div>
+              <Label>Documento *</Label>
+              <Input value={form.document_id} onChange={e => setForm({ ...form, document_id: e.target.value })} className="mt-1" />
+            </div>
+            <div>
+              <Label>Nombre completo *</Label>
+              <Input value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} className="mt-1" />
+            </div>
+            <div>
+              <Label>Grado *</Label>
+              <Select
+                value={form.grade_id}
+                onValueChange={v => setForm({ ...form, grade_id: v })}
+                disabled={gradesLoading}
+              >
+                <SelectTrigger className="mt-1"><SelectValue placeholder="Selecciona un grado" /></SelectTrigger>
+                <SelectContent>
+                  {grades.map((g: any) => (
+                    <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div>
               <Label>Profesora</Label>
-              <Select value={form.teacher_id} onValueChange={v => setForm({ ...form, teacher_id: v })}>
+              <Select value={form.teacher_id || 'none'} onValueChange={v => setForm({ ...form, teacher_id: v === 'none' ? '' : v })}>
                 <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Sin asignar</SelectItem>
+                  <SelectItem value="none">Sin asignar</SelectItem>
                   {teachers.map(t => <SelectItem key={t.id} value={t.id}>{t.full_name}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -267,20 +502,28 @@ export default function Estudiantes() {
         </DialogContent>
       </Dialog>
 
-      {/* Detail Modal - Student + Guardian Info */}
+      {/* ── Detail Modal ─────────────────────────────────────── */}
       <Dialog open={showDetailDialog} onOpenChange={setShowDetailDialog}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle className="flex items-center gap-2"><GraduationCap className="h-5 w-5 text-primary" /> Detalle del Estudiante</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <GraduationCap className="h-5 w-5 text-primary" /> Detalle del Estudiante
+            </DialogTitle>
+          </DialogHeader>
+
           {detailStudent && (
             <div className="space-y-5">
-              {/* Student info */}
+
+              {/* Información del estudiante */}
               <div className="bg-accent rounded-lg p-4 space-y-2">
-                <h3 className="font-bold text-accent-foreground flex items-center gap-2"><GraduationCap className="h-4 w-4" /> Información del Estudiante</h3>
+                <h3 className="font-bold text-accent-foreground flex items-center gap-2">
+                  <GraduationCap className="h-4 w-4" /> Información del Estudiante
+                </h3>
                 <div className="grid grid-cols-2 gap-2 text-sm">
                   <p>Tipo Doc: <strong>{detailStudent.document_type || 'RC'}</strong></p>
                   <p>Documento: <strong>{detailStudent.document_id}</strong></p>
                   <p>Nombre: <strong>{detailStudent.full_name}</strong></p>
-                  <p>Grado: <strong>{detailStudent.grade || 'Sin asignar'}</strong></p>
+                  <p>Grado: <strong>{detailStudent.grades?.name || 'Sin asignar'}</strong></p>
                   <p>Profesora: <strong>{detailStudent.teachers?.full_name || 'Sin asignar'}</strong></p>
                   <p>Estado: <StatusBadge status={detailStudent.enrollment_status} /></p>
                 </div>
@@ -288,9 +531,11 @@ export default function Estudiantes() {
 
               <Separator />
 
-              {/* Guardian info */}
+              {/* Acudiente(s) */}
               <div>
-                <h3 className="font-bold text-foreground flex items-center gap-2 mb-3"><User className="h-4 w-4" /> Acudiente(s)</h3>
+                <h3 className="font-bold text-foreground flex items-center gap-2 mb-3">
+                  <User className="h-4 w-4" /> Acudiente(s)
+                </h3>
                 {guardianInfo.length === 0 ? (
                   <p className="text-muted-foreground text-sm">Sin acudiente vinculado.</p>
                 ) : (
@@ -308,14 +553,94 @@ export default function Estudiantes() {
 
               <Separator />
 
-              {/* Charges / fees */}
+              {/* Resumen financiero */}
+              {(() => {
+                const sortedCharges = [...chargesInfo].sort((a, b) => {
+                  const ay = a.payment_concepts?.year || 0;
+                  const by = b.payment_concepts?.year || 0;
+                  if (ay !== by) return ay - by;
+                  const am = a.payment_concepts?.month || 0;
+                  const bm = b.payment_concepts?.month || 0;
+                  return am - bm;
+                });
+
+                const totalDue = sortedCharges.reduce((sum, c) => sum + Number(c.amount_due), 0);
+                const totalPaid = sortedCharges.reduce((sum, c) => sum + Number(c.amount_paid), 0);
+                const totalPaidFinal = pagosAprobados !== null ? Math.max(totalPaid, pagosAprobados) : totalPaid;
+
+                const now = new Date();
+                const currentMonth = now.getMonth() + 1;
+                const currentYear = now.getFullYear();
+
+                const cargoMesActual = sortedCharges.find(c =>
+                  c.payment_concepts?.month === currentMonth && c.payment_concepts?.year === currentYear
+                );
+
+                let cubiertoMesActual = false;
+                if (cargoMesActual) {
+                  let acumulado = 0;
+                  for (let i = 0; i < sortedCharges.length; i++) {
+                    acumulado += Number(sortedCharges[i].amount_due);
+                    if (sortedCharges[i].id === cargoMesActual.id) {
+                      cubiertoMesActual = totalPaidFinal >= acumulado;
+                      break;
+                    }
+                  }
+                }
+
+                const balance = totalDue - totalPaidFinal;
+                let estado: 'paz' | 'deuda' | 'sin-cargos';
+                if (totalDue === 0) estado = 'sin-cargos';
+                else if (cubiertoMesActual || (balance <= 0 && totalDue > 0)) estado = 'paz';
+                else estado = 'deuda';
+
+                return (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <Card>
+                      <CardContent className="p-4 text-center">
+                        <p className="text-xs text-muted-foreground font-medium">Total Facturado</p>
+                        <p className="text-2xl font-extrabold mt-1">${totalDue.toLocaleString('es-CO')}</p>
+                      </CardContent>
+                    </Card>
+                    <Card>
+                      <CardContent className="p-4 text-center">
+                        <p className="text-xs text-muted-foreground font-medium">Total Pagado</p>
+                        <p className="text-2xl font-extrabold text-primary mt-1">${totalPaidFinal.toLocaleString('es-CO')}</p>
+                      </CardContent>
+                    </Card>
+                    <Card>
+                      <CardContent className="p-4 text-center">
+                        <p className="text-xs text-muted-foreground font-medium">Saldo Pendiente</p>
+                        <p className="text-2xl font-extrabold mt-1">${Math.max(0, balance).toLocaleString('es-CO')}</p>
+                      </CardContent>
+                    </Card>
+                    <Card>
+                      <CardContent className="p-4 text-center">
+                        <p className="text-xs text-muted-foreground font-medium">Estado</p>
+                        <div className="flex items-center justify-center mt-2">
+                          {estado === 'paz' && <span className="font-extrabold text-primary text-sm">Paz y Salvo</span>}
+                          {estado === 'sin-cargos' && <span className="font-bold text-muted-foreground text-sm">Sin cargos</span>}
+                          {estado === 'deuda' && <span className="font-extrabold text-destructive text-sm">Con Deuda</span>}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                );
+              })()}
+
+              <Separator />
+
+              {/* Cargos asignados */}
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-bold text-foreground flex items-center gap-2"><DollarSign className="h-4 w-4" /> Cargos Asignados</h3>
+                  <h3 className="font-bold text-foreground flex items-center gap-2">
+                    <DollarSign className="h-4 w-4" /> Cargos Asignados
+                  </h3>
                   <Button size="sm" variant="outline" onClick={() => openFeeDialog(detailStudent)} className="text-xs gap-1">
                     <DollarSign className="h-3.5 w-3.5" /> Asignar Mensualidad
                   </Button>
                 </div>
+
                 {chargesInfo.length === 0 ? (
                   <div className="bg-destructive/10 rounded-lg p-4 text-center">
                     <p className="text-sm font-medium text-destructive">Sin cargos asignados — La cuenta del acudiente está inactiva.</p>
@@ -326,33 +651,49 @@ export default function Estudiantes() {
                 ) : (
                   <div className="overflow-x-auto">
                     <Table>
-                      <TableHeader><TableRow>
-                        <TableHead>Concepto</TableHead>
-                        <TableHead className="text-right">Debe</TableHead>
-                        <TableHead className="text-right">Pagado</TableHead>
-                        <TableHead>Estado</TableHead>
-                      </TableRow></TableHeader>
-                      <TableBody>{chargesInfo.map((c: any) => (
-                        <TableRow key={c.id}>
-                          <TableCell className="text-sm font-medium">{c.payment_concepts?.name || c.payment_concepts?.code || '-'}</TableCell>
-                          <TableCell className="text-right">${Number(c.amount_due).toLocaleString('es-CO')}</TableCell>
-                          <TableCell className="text-right">${Number(c.amount_paid).toLocaleString('es-CO')}</TableCell>
-                          <TableCell><StatusBadge status={c.status} /></TableCell>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Concepto</TableHead>
+                          <TableHead className="text-right">Debe</TableHead>
+                          <TableHead className="text-right">Pagado</TableHead>
+                          <TableHead>Estado</TableHead>
                         </TableRow>
-                      ))}</TableBody>
+                      </TableHeader>
+                      <TableBody>
+                        {[...chargesInfo]
+                          .sort((a, b) => {
+                            const ay = a.payment_concepts?.year || 0;
+                            const by = b.payment_concepts?.year || 0;
+                            if (ay !== by) return ay - by;
+                            const am = a.payment_concepts?.month || 0;
+                            const bm = b.payment_concepts?.month || 0;
+                            return am - bm;
+                          })
+                          .map((c: any) => (
+                            <TableRow key={c.id}>
+                              <TableCell className="text-sm font-medium">{c.payment_concepts?.name || c.payment_concepts?.code || '-'}</TableCell>
+                              <TableCell className="text-right">${Number(c.amount_due).toLocaleString('es-CO')}</TableCell>
+                              <TableCell className="text-right">${Number(c.amount_paid).toLocaleString('es-CO')}</TableCell>
+                              <TableCell><StatusBadge status={c.status} /></TableCell>
+                            </TableRow>
+                          ))}
+                      </TableBody>
                     </Table>
                   </div>
                 )}
               </div>
+
             </div>
           )}
         </DialogContent>
       </Dialog>
 
-      {/* Assign Fee Dialog */}
+      {/* ── Assign Fee Dialog ────────────────────────────────── */}
       <Dialog open={showFeeDialog} onOpenChange={setShowFeeDialog}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Asignar Mensualidad a {feeStudent?.full_name}</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>Asignar Mensualidad a {feeStudent?.full_name}</DialogTitle>
+          </DialogHeader>
           <div className="space-y-4">
             <div className="bg-accent rounded-lg p-3 text-sm">
               <p>Estudiante: <strong>{feeStudent?.full_name}</strong></p>
@@ -385,10 +726,19 @@ export default function Estudiantes() {
             </div>
 
             <div className="flex gap-2">
-              <Button variant="outline" className="flex-1 font-bold" onClick={assignFee} disabled={!feeForm.concept_id || !feeForm.amount}>
+              <Button
+                variant="outline"
+                className="flex-1 font-bold"
+                onClick={assignFee}
+                disabled={!feeForm.concept_id || !feeForm.amount}
+              >
                 Asignar 1 Concepto
               </Button>
-              <Button className="flex-1 font-bold" onClick={assignAllMonths} disabled={!feeForm.amount}>
+              <Button
+                className="flex-1 font-bold"
+                onClick={assignAllMonths}
+                disabled={!feeForm.amount}
+              >
                 <DollarSign className="h-4 w-4 mr-1" /> Asignar Todos los Meses
               </Button>
             </div>
@@ -399,6 +749,7 @@ export default function Estudiantes() {
           </div>
         </DialogContent>
       </Dialog>
+
     </div>
   );
 }

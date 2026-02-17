@@ -19,8 +19,9 @@ export default function Conceptos() {
 
   useEffect(() => { load(); }, []);
 
+  // Ordenar por año y mes (primero año, luego mes)
   const load = async () => {
-    const { data } = await supabase.from('payment_concepts').select('*').order('code');
+    const { data } = await supabase.from('payment_concepts').select('*').order('year', { ascending: true }).order('month', { ascending: true });
     setItems(data || []);
     setLoading(false);
   };
@@ -74,16 +75,30 @@ export default function Conceptos() {
                 <TableHead>Código</TableHead><TableHead>Nombre</TableHead><TableHead>Tipo</TableHead>
                 <TableHead>Mes</TableHead><TableHead className="text-right">Monto</TableHead><TableHead>Acciones</TableHead>
               </TableRow></TableHeader>
-              <TableBody>{items.map(c => (
-                <TableRow key={c.id}>
-                  <TableCell className="font-mono text-xs">{c.code}</TableCell>
-                  <TableCell className="font-medium">{c.name}</TableCell>
-                  <TableCell className="capitalize">{c.concept_type}</TableCell>
-                  <TableCell>{c.month ? `${monthNames[c.month - 1]} ${c.year || ''}` : '-'}</TableCell>
-                  <TableCell className="text-right font-medium">${Number(c.amount).toLocaleString('es-CO')}</TableCell>
-                  <TableCell><Button size="sm" variant="ghost" onClick={() => openEdit(c)}><Pencil className="h-4 w-4" /></Button></TableCell>
-                </TableRow>
-              ))}</TableBody>
+              <TableBody>{items
+                .sort((a, b) => {
+                  // Si ambos tienen mes y año, ordenar por año y luego mes
+                  if (a.year && b.year && a.month && b.month) {
+                    if (a.year !== b.year) return a.year - b.year;
+                    return a.month - b.month;
+                  }
+                  // Si solo uno tiene mes/año, ese va después
+                  if (a.year && a.month) return -1;
+                  if (b.year && b.month) return 1;
+                  // Si ninguno tiene, mantener orden
+                  return 0;
+                })
+                .map(c => (
+                  <TableRow key={c.id}>
+                    <TableCell className="font-mono text-xs">{c.code}</TableCell>
+                    <TableCell className="font-medium">{c.name}</TableCell>
+                    <TableCell className="capitalize">{c.concept_type}</TableCell>
+                    <TableCell>{c.month ? `${monthNames[c.month - 1]} ${c.year || ''}` : '-'}</TableCell>
+                    <TableCell className="text-right font-medium">${Number(c.amount).toLocaleString('es-CO')}</TableCell>
+                    <TableCell><Button size="sm" variant="ghost" onClick={() => openEdit(c)}><Pencil className="h-4 w-4" /></Button></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
             </Table>
           </div>
         </CardContent>

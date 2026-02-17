@@ -19,6 +19,7 @@ export default function PagosAdmin() {
   const [comment, setComment] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [actionLoading, setActionLoading] = useState(false);
+  const [selectedPayments, setSelectedPayments] = useState<string[]>([]);
 
   useEffect(() => { load(); }, []);
 
@@ -70,7 +71,18 @@ export default function PagosAdmin() {
 
   const filtered = filterStatus === 'all' ? payments : payments.filter((p: any) => p.status === filterStatus);
 
+  // Selección múltiple
+  const togglePayment = (id: string) => {
+    setSelectedPayments(sel => sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]);
+  };
+  const allChecked = filtered.length > 0 && filtered.every(p => selectedPayments.includes(p.id));
+  const toggleAll = () => {
+    if (allChecked) setSelectedPayments([]);
+    else setSelectedPayments(filtered.map(p => p.id));
+  };
+
   if (loading) return <div className="flex items-center justify-center p-12"><div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
+
 
   return (
     <div className="space-y-6">
@@ -94,11 +106,22 @@ export default function PagosAdmin() {
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader><TableRow>
+                  <TableHead>
+                    <input type="checkbox" checked={allChecked} onChange={toggleAll} />
+                  </TableHead>
                   <TableHead>Fecha</TableHead><TableHead>Estudiante</TableHead><TableHead>Concepto</TableHead>
                   <TableHead className="text-right">Monto</TableHead><TableHead>Estado</TableHead><TableHead>Acciones</TableHead>
                 </TableRow></TableHeader>
                 <TableBody>{filtered.map((p: any) => (
                   <TableRow key={p.id}>
+                    <TableCell>
+                      <input
+                        type="checkbox"
+                        checked={selectedPayments.includes(p.id)}
+                        onChange={() => togglePayment(p.id)}
+                        aria-label="Seleccionar pago"
+                      />
+                    </TableCell>
                     <TableCell>{new Date(p.created_at).toLocaleDateString('es-CO')}</TableCell>
                     <TableCell className="font-medium">{p.students?.full_name || '-'}</TableCell>
                     <TableCell>{p.payment_concepts?.name || p.reason}</TableCell>
