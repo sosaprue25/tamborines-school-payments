@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useRoles } from '@/hooks/useRoles';
 import { supabase } from '@/lib/supabase';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -13,10 +14,75 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { Upload, ArrowLeft, Clock } from 'lucide-react';
+import { DataAuthorizationModal } from '@/components/DataAuthorizationModal';
 import type { Student, PaymentConcept } from '@/lib/types';
 import logoTamborines from '@/assets/logo-tamborines.jpg';
 
-// Componente Combobox editable para conceptos
+// Multi-select para estudiantes
+interface MultiSelectEstudianteProps {
+  students: Student[];
+  selected: string[];
+  onChange: (values: string[]) => void;
+  error?: string;
+}
+
+function MultiSelectEstudiante({ students, selected, onChange, error }: MultiSelectEstudianteProps) {
+  const [input, setInput] = useState('');
+  const [showDropdown, setShowDropdown] = useState(false);
+  const filtered = input
+    ? students.filter(s => s.full_name.toLowerCase().includes(input.toLowerCase()) || s.document_id.includes(input))
+    : students;
+  return (
+    <div className="relative mt-1">
+      <input
+        className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring ${error ? 'border-destructive' : 'border-input'}`}
+        placeholder="Buscar o seleccionar estudiante(s)"
+        value={input}
+        onChange={e => {
+          setInput(e.target.value);
+          setShowDropdown(true);
+        }}
+        onFocus={() => setShowDropdown(true)}
+        onBlur={() => setTimeout(() => setShowDropdown(false), 200)}
+        autoComplete="off"
+      />
+      {showDropdown && filtered.length > 0 && (
+        <ul className="absolute z-10 bg-white border w-full mt-1 rounded shadow max-h-48 overflow-auto">
+          {filtered.map(s => (
+            <li
+              key={s.id}
+              className={`px-3 py-2 cursor-pointer hover:bg-primary/10 ${selected.includes(s.id) ? 'bg-primary/10 font-bold' : ''}`}
+              onMouseDown={() => {
+                if (selected.includes(s.id)) {
+                  onChange(selected.filter(id => id !== s.id));
+                } else {
+                  onChange([...selected, s.id]);
+                }
+                setInput('');
+              }}
+            >
+              {s.full_name} ({s.document_id})
+            </li>
+          ))}
+        </ul>
+      )}
+      {selected.length > 0 && (
+        <div className="flex flex-wrap gap-1 mt-2">
+          {selected.map(id => {
+            const s = students.find(x => x.id === id);
+            return s ? (
+              <span key={id} className="bg-primary/10 px-2 py-1 rounded text-xs flex items-center gap-1">
+                {s.full_name}
+                <button type="button" onClick={() => onChange(selected.filter(x => x !== id))} className="ml-1 text-destructive">×</button>
+              </span>
+            ) : null;
+          })}
+        </div>
+      )}
+      {error && <p className="text-sm text-destructive mt-1">{error}</p>}
+    </div>
+  );
+}
 
 // Multi-select para conceptos/meses
 interface MultiSelectConceptoProps {
@@ -86,6 +152,7 @@ function MultiSelectConcepto({ concepts, selected, onChange, error }: MultiSelec
 
 export default function SubirComprobante() {
   const { user } = useAuth();
+  const { isSuperAdmin } = useRoles();
   const navigate = useNavigate();
   const [students, setStudents] = useState<Student[]>([]);
   const [concepts, setConcepts] = useState<PaymentConcept[]>([]);
@@ -94,9 +161,10 @@ export default function SubirComprobante() {
   const [checking, setChecking] = useState(true);
   const [activated, setActivated] = useState(false);
   const [charges, setCharges] = useState<any[]>([]);
-  const [assignedAmount, setAssignedAmount] = useState<number | null>(null);
-  const [selectedStudentId, setSelectedStudentId] = useState<string>('');
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [selectedConceptIds, setSelectedConceptIds] = useState<string[]>([]);
+  const [studentPaymentAmounts, setStudentPaymentAmounts] = useState<Record<string, number>>({});
+  const [showConsentModal, setShowConsentModal] = useState(false);
 
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<PaymentUploadInput>({
     resolver: zodResolver(paymentUploadSchema),
@@ -108,9 +176,88 @@ export default function SubirComprobante() {
     }
   }, [user]);
 
+  const checkConsent = async () => {
+    if (!user) return;
+    
+    try {
+      const { data } = await supabase
+        .from('user_consents')
+        .select('id, accepted')
+        .eq('user_id', user.id)
+        .eq('consent_type', 'data_authorization')
+        .maybeSingle();
+      
+      // Si no hay registro de consentimiento o no fue aceptado, mostrar modal
+      if (!data || !data.accepted) {
+        setShowConsentModal(true);
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error('Error checking consent:', error);
+      return false;
+    }
+  };
+
+  const handleConsent = async (accepted: boolean) => {
+    if (!user) return;
+    
+    try {
+      // Verificar si ya existe un registro
+      const { data: existing } = await supabase
+        .from('user_consents')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('consent_type', 'data_authorization')
+        .maybeSingle();
+
+      if (existing) {
+        // Actualizar registro existente
+        await supabase
+          .from('user_consents')
+          .update({
+            accepted,
+            accepted_at: new Date().toISOString(),
+          })
+          .eq('id', existing.id);
+      } else {
+        // Crear nuevo registro
+        await supabase
+          .from('user_consents')
+          .insert({
+            user_id: user.id,
+            consent_type: 'data_authorization',
+            accepted,
+            accepted_at: new Date().toISOString(),
+          });
+      }
+
+      if (accepted) {
+        setShowConsentModal(false);
+      }
+    } catch (error: any) {
+      console.error('Error saving consent:', error);
+    }
+  };
+
   const checkActivation = async () => {
     setChecking(true);
     try {
+      // Super admins always have access
+      if (isSuperAdmin) {
+        setActivated(true);
+        loadStudents();
+        loadConcepts();
+        return;
+      }
+
+      // Verificar consentimiento primero para no-super admins
+      const needsConsent = await checkConsent();
+      if (needsConsent) {
+        setChecking(false);
+        return;
+      }
+      
       // Get student IDs linked to this guardian
       const { data: links } = await supabase
         .from('student_guardians')
@@ -175,17 +322,22 @@ export default function SubirComprobante() {
     }
   };
 
-  const handleStudentChange = async (studentId: string) => {
-    setValue('student_id', studentId);
-    setSelectedStudentId(studentId);
-    setAssignedAmount(null);
+  const handleStudentChange = async (studentIds: string[]) => {
+    setSelectedStudentIds(studentIds);
+    setValue('student_id', studentIds.length > 0 ? studentIds[0] : '');
+    setStudentPaymentAmounts({});
     
-    // Load charges for this student
+    if (studentIds.length === 0) {
+      setCharges([]);
+      return;
+    }
+    
+    // Load charges for all selected students
     try {
       const { data } = await supabase
         .from('student_charges')
         .select('*, payment_concepts(name)')
-        .eq('student_id', studentId);
+        .in('student_id', studentIds);
       
       setCharges(data || []);
     } catch (error) {
@@ -197,12 +349,21 @@ export default function SubirComprobante() {
   // Cuando cambia la selección de conceptos/meses
   const handleConceptsChange = (conceptIds: string[]) => {
     setSelectedConceptIds(conceptIds);
-    // Suma los montos de los cargos seleccionados
-    const selectedCharges = charges.filter(c => conceptIds.includes(c.concept_id));
-    const total = selectedCharges.reduce((sum, c) => sum + Number(c.amount_due), 0);
-    setAssignedAmount(conceptIds.length > 0 ? total : null);
-    setValue('concept_id', conceptIds.join(',')); // Para validación, aunque el backend espera uno, lo ajustamos en el submit
-    setValue('amount', total);
+    
+    // Calcular monto sugerido para cada estudiante
+    const amounts: Record<string, number> = {};
+    selectedStudentIds.forEach(studentId => {
+      const studentCharges = charges.filter(c => conceptIds.includes(c.concept_id) && c.student_id === studentId);
+      const total = studentCharges.reduce((sum, c) => sum + Number(c.amount_due), 0);
+      amounts[studentId] = total;
+    });
+    
+    setStudentPaymentAmounts(amounts);
+    setValue('concept_id', conceptIds.join(','));
+    
+    // Establecer el monto de forma_upload para la validación (suma de todos)
+    const totalAmount = Object.values(amounts).reduce((sum, a) => sum + a, 0);
+    setValue('amount', totalAmount);
   };
 
 
@@ -221,46 +382,63 @@ export default function SubirComprobante() {
       return;
     }
 
+    if (selectedStudentIds.length === 0) {
+      toast.error('Selecciona al menos un estudiante');
+      return;
+    }
+
     if (selectedConceptIds.length === 0) {
       toast.error('Selecciona al menos un mes/concepto');
       return;
+    }
+
+    // Validar que todos los estudiantes tienen monto
+    for (const studentId of selectedStudentIds) {
+      if (!studentPaymentAmounts[studentId] || studentPaymentAmounts[studentId] <= 0) {
+        const student = students.find(s => s.id === studentId);
+        toast.error(`Ingresa un monto válido para ${student?.full_name}`);
+        return;
+      }
     }
 
     setLoading(true);
     try {
       const now = new Date();
       const ext = file.name.split('.').pop();
-      const filePath = `${data.student_id}/${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${crypto.randomUUID()}.${ext}`;
+      const filePath = `payments/${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${crypto.randomUUID()}.${ext}`;
 
       const { error: upErr } = await supabase.storage
         .from('payment-receipts')
         .upload(filePath, file);
       if (upErr) throw upErr;
 
-      // Para cada concepto seleccionado, buscar el cargo y crear un pago
-      for (const conceptId of selectedConceptIds) {
-        const { data: charge } = await supabase
-          .from('student_charges')
-          .select('id')
-          .eq('student_id', data.student_id)
-          .eq('concept_id', conceptId)
-          .maybeSingle();
+      // Para cada estudiante seleccionado
+      for (const studentId of selectedStudentIds) {
+        const studentAmount = studentPaymentAmounts[studentId] || 0;
+        
+        // Para cada concepto seleccionado
+        for (const conceptId of selectedConceptIds) {
+          const { data: charge } = await supabase
+            .from('student_charges')
+            .select('id')
+            .eq('student_id', studentId)
+            .eq('concept_id', conceptId)
+            .maybeSingle();
 
-        const chargeAmount = charges.find(c => c.concept_id === conceptId)?.amount_due || 0;
-
-        const { error: pErr } = await supabase.from('payments').insert({
-          student_id: data.student_id,
-          guardian_user_id: user!.id,
-          concept_id: conceptId,
-          charge_id: charge?.id || null,
-          reason: data.reason,
-          amount: chargeAmount,
-          receipt_path: filePath,
-          receipt_mime: file.type,
-          status: 'pago_guardado',
-          note: data.note || null,
-        });
-        if (pErr) throw pErr;
+          const { error: pErr } = await supabase.from('payments').insert({
+            student_id: studentId,
+            guardian_user_id: user!.id,
+            concept_id: conceptId,
+            charge_id: charge?.id || null,
+            reason: data.reason,
+            amount: studentAmount,
+            receipt_path: filePath,
+            receipt_mime: file.type,
+            status: 'pago_guardado',
+            note: data.note || null,
+          });
+          if (pErr) throw pErr;
+        }
       }
 
       toast.success('¡Comprobante enviado exitosamente! Será revisado pronto.');
@@ -277,6 +455,19 @@ export default function SubirComprobante() {
       <div className="flex items-center justify-center p-12">
         <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
       </div>
+    );
+  }
+
+  // Mostrar modal de consentimiento si es necesario
+  if (showConsentModal) {
+    return (
+      <>
+        <DataAuthorizationModal 
+          open={showConsentModal} 
+          userId={user!.id} 
+          onConsent={handleConsent}
+        />
+      </>
     );
   }
 
@@ -320,24 +511,15 @@ export default function SubirComprobante() {
       <Card>
         <CardContent className="pt-6">
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-            {/* Estudiante */}
+            {/* Estudiantes */}
             <div>
-              <Label>Estudiante *</Label>
-              <Select onValueChange={handleStudentChange}>
-                <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Seleccionar estudiante" />
-                </SelectTrigger>
-                <SelectContent>
-                  {students.map(s => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.full_name} ({s.document_id})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {errors.student_id && (
-                <p className="text-sm text-destructive mt-1">{errors.student_id.message}</p>
-              )}
+              <Label>Estudiantes *</Label>
+              <MultiSelectEstudiante
+                students={students}
+                selected={selectedStudentIds}
+                onChange={handleStudentChange}
+                error={errors.student_id?.message}
+              />
             </div>
 
             {/* Conceptos/Meses */}
@@ -369,28 +551,45 @@ export default function SubirComprobante() {
               )}
             </div>
 
-            {/* Monto pagado */}
-            <div>
-              <Label>
-                Monto total pagado ($) *
-                {assignedAmount !== null && (
-                  <span className="text-muted-foreground font-normal ml-2">
-                    — Sugerido por meses: ${assignedAmount.toLocaleString('es-CO')}
-                  </span>
-                )}
-              </Label>
-              <Input 
-                type="number" 
-                step="any" 
-                {...register('amount', { valueAsNumber: true })}
-                className="mt-1"
-                placeholder="Ingresa el monto a pagar" 
-                defaultValue={assignedAmount ?? ''}
-              />
-              {errors.amount && (
-                <p className="text-sm text-destructive mt-1">{errors.amount.message}</p>
-              )}
-            </div>
+            {/* Montos por estudiante */}
+            {selectedStudentIds.length > 0 && (
+              <div className="border rounded-lg p-4 bg-muted/50">
+                <h3 className="font-semibold mb-3 text-sm">Monto a pagar por estudiante</h3>
+                <div className="space-y-3">
+                  {selectedStudentIds.map(studentId => {
+                    const student = students.find(s => s.id === studentId);
+                    const amount = studentPaymentAmounts[studentId] || 0;
+                    return (
+                      <div key={studentId} className="flex items-end gap-3">
+                        <div className="flex-1">
+                          <Label className="text-xs text-muted-foreground">{student?.full_name}</Label>
+                          <Input 
+                            type="number" 
+                            step="any" 
+                            value={amount}
+                            onChange={e => {
+                              const newAmounts = { ...studentPaymentAmounts, [studentId]: parseFloat(e.target.value) || 0 };
+                              setStudentPaymentAmounts(newAmounts);
+                              const totalAmount = Object.values(newAmounts).reduce((sum, a) => sum + a, 0);
+                              setValue('amount', totalAmount);
+                            }}
+                            className="mt-1"
+                            placeholder="0" 
+                          />
+                        </div>
+                        <div className="text-right text-sm font-medium">
+                          ${amount.toLocaleString('es-CO')}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="border-t mt-3 pt-3 flex justify-between items-center font-semibold">
+                  <span>Total:</span>
+                  <span>${Object.values(studentPaymentAmounts).reduce((a, b) => a + b, 0).toLocaleString('es-CO')}</span>
+                </div>
+              </div>
+            )}
 
             {/* Comprobante */}
             <div>

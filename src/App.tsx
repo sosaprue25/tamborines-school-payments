@@ -8,6 +8,7 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 import GuardianDashboard from "./pages/panel/GuardianDashboard";
 import SubirComprobante from "./pages/panel/SubirComprobante";
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -45,6 +46,7 @@ const App = () => (
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
 
             <Route path="/panel" element={<ProtectedRoute allowedRoles={['acudiente', 'admin', 'super_admin']}><GuardianDashboard /></ProtectedRoute>} />
             <Route path="/panel/subir-comprobante" element={<ProtectedRoute allowedRoles={['acudiente', 'admin', 'super_admin']}><SubirComprobante /></ProtectedRoute>} />

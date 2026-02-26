@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useGrades } from '@/lib/useGrades';
+import { useRoles } from '@/hooks/useRoles';
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -16,19 +17,23 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Upload, GraduationCap, CheckCircle, AlertCircle, Clock } from 'lucide-react';
+import { DataAuthorizationModal } from '@/components/DataAuthorizationModal';
 import type { StudentCharge, Payment } from '@/lib/types';
 import logoTamborines from '@/assets/logo-tamborines.jpg';
 
 export default function GuardianDashboard() {
   const { toast } = useToast();
   const { user } = useAuth();
+  const { isSuperAdmin } = useRoles();
   const [students, setStudents] = useState<any[]>([]);
   const [charges, setCharges] = useState<StudentCharge[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [activated, setActivated] = useState(false);
-    const [showAddStudent, setShowAddStudent] = useState(false);
+  const [showAddStudent, setShowAddStudent] = useState(false);
   const [addForm, setAddForm] = useState({ document_type: '', document_id: '', full_name: '', grade_id: '' });
+  const [showConsentModal, setShowConsentModal] = useState(false);
+  const [consentLoading, setConsentLoading] = useState(true);
   const { grades } = useGrades();
   const [addLoading, setAddLoading] = useState(false);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
@@ -41,14 +46,16 @@ export default function GuardianDashboard() {
     setAddLoading(true);
     try {
       // 1. Crear estudiante
+      const studentData: any = {
+        document_type: addForm.document_type,
+        document_id: addForm.document_id,
+        full_name: addForm.full_name,
+        grade_id: addForm.grade_id || 3, // Usar grado 3 por defecto
+      };
+      
       const { data: student, error: sErr } = await supabase
         .from('students')
-        .insert({
-          document_type: addForm.document_type,
-          document_id: addForm.document_id,
-          full_name: addForm.full_name,
-          grade_id: addForm.grade_id
-        })
+        .insert(studentData)
         .select()
         .maybeSingle();
       if (sErr || !student) throw new Error('No se pudo crear el estudiante');
@@ -72,7 +79,41 @@ export default function GuardianDashboard() {
 
   useEffect(() => { if (user) loadData(); }, [user]);
 
+  const checkConsent = async () => {
+    if (!user) return;
+    
+    try {
+      const { data } = await supabase
+        .from('user_consents')
+        .select('id, accepted')
+        .eq('user_id', user.id)
+        .eq('consent_type', 'data_authorization')
+        .maybeSingle();
+      
+      // Si no hay registro de consentimiento o no fue aceptado, mostrar modal
+      if (!data || !data.accepted) {
+        setShowConsentModal(true);
+      }
+    } catch (error) {
+      console.error('Error checking consent:', error);
+    } finally {
+      setConsentLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (user && !isSuperAdmin) {
+      checkConsent();
+    } else if (isSuperAdmin) {
+      setConsentLoading(false);
+    }
+  }, [user, isSuperAdmin]);
+
   const loadData = async () => {
+    // Super admins always have access
+    if (isSuperAdmin) {
+      setActivated(true);
+    }
     const { data: links } = await supabase
       .from('student_guardians')
       .select('relationship, students(*, teachers(full_name))')
@@ -96,8 +137,69 @@ export default function GuardianDashboard() {
     setLoading(false);
   };
 
+  const handleConsent = async (accepted: boolean) => {
+    if (!user) return;
+    
+    try {
+      // Verificar si ya existe un registro
+      const { data: existing } = await supabase
+        .from('user_consents')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('consent_type', 'data_authorization')
+        .maybeSingle();
+
+      if (existing) {
+        // Actualizar registro existente
+        await supabase
+          .from('user_consents')
+          .update({
+            accepted,
+            accepted_at: new Date().toISOString(),
+          })
+          .eq('id', existing.id);
+      } else {
+        // Crear nuevo registro
+        await supabase
+          .from('user_consents')
+          .insert({
+            user_id: user.id,
+            consent_type: 'data_authorization',
+            accepted,
+            accepted_at: new Date().toISOString(),
+          });
+      }
+
+      if (accepted) {
+        toast({ title: 'Consentimiento guardado exitosamente', variant: 'default' });
+        setShowConsentModal(false);
+      } else {
+        toast({ title: 'Has rechazado los términos. No podrás usar la plataforma.', variant: 'destructive' });
+      }
+    } catch (error: any) {
+      toast({ title: error.message || 'Error al guardar consentimiento', variant: 'destructive' });
+    }
+  };
+
   if (loading) {
     return <div className="flex items-center justify-center p-12"><div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
+  }
+
+  // Mostrar modal de consentimiento si es necesario
+  if (consentLoading) {
+    return <div className="flex items-center justify-center p-12"><div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
+  }
+
+  if (showConsentModal) {
+    return (
+      <>
+        <DataAuthorizationModal 
+          open={showConsentModal} 
+          userId={user!.id} 
+          onConsent={handleConsent}
+        />
+      </>
+    );
   }
 
   // Not activated - show waiting screen

@@ -20,6 +20,7 @@ export default function PagosAdmin() {
   const [filterStatus, setFilterStatus] = useState('all');
   const [actionLoading, setActionLoading] = useState(false);
   const [selectedPayments, setSelectedPayments] = useState<string[]>([]);
+  const [bulkMode, setBulkMode] = useState(false);
 
   useEffect(() => { load(); }, []);
 
@@ -63,6 +64,57 @@ export default function PagosAdmin() {
     finally { setActionLoading(false); }
   };
 
+  const handleBulkReview = async (approve: boolean) => {
+    if (selectedPayments.length === 0 || !user) return;
+    setActionLoading(true);
+    try {
+      const newStatus = approve ? 'pago_revisado' : 'rechazado';
+      const paymentsToUpdate = payments.filter(p => selectedPayments.includes(p.id));
+
+      for (const payment of paymentsToUpdate) {
+        // Actualizar estado del pago
+        const { error } = await supabase.from('payments').update({
+          status: newStatus,
+          reviewed_by: user.id,
+          reviewed_at: new Date().toISOString(),
+        }).eq('id', payment.id);
+        if (error) throw error;
+
+        // Registrar en el log
+        await supabase.from('payment_status_logs').insert({
+          payment_id: payment.id,
+          old_status: payment.status,
+          new_status: newStatus,
+          changed_by: user.id,
+          comment: comment || null,
+        });
+
+        // Si se aprueba y tiene cargo asociado, actualizar el cargo
+        if (approve && payment.charge_id) {
+          const { data: charge } = await supabase
+            .from('student_charges')
+            .select('amount_due, amount_paid')
+            .eq('id', payment.charge_id)
+            .single();
+          if (charge) {
+            const newPaid = Number(charge.amount_paid) + Number(payment.amount);
+            await supabase.from('student_charges').update({
+              amount_paid: newPaid,
+              status: newPaid >= Number(charge.amount_due) ? 'pagado' : 'parcial',
+            }).eq('id', payment.charge_id);
+          }
+        }
+      }
+
+      toast.success(approve ? `${paymentsToUpdate.length} pago(s) aprobado(s) ✓` : `${paymentsToUpdate.length} pago(s) rechazado(s)`);
+      setSelectedPayments([]);
+      setBulkMode(false);
+      setComment('');
+      load();
+    } catch (e: any) { toast.error(e.message); }
+    finally { setActionLoading(false); }
+  };
+
   const viewReceipt = async (path: string) => {
     const { data } = await supabase.storage.from('payment-receipts').createSignedUrl(path, 300);
     if (data?.signedUrl) window.open(data.signedUrl, '_blank');
@@ -88,16 +140,27 @@ export default function PagosAdmin() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <h1 className="text-2xl font-extrabold">Gestión de Pagos</h1>
-        <Select value={filterStatus} onValueChange={setFilterStatus}>
-          <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos los estados</SelectItem>
-            <SelectItem value="pago_guardado">Guardados</SelectItem>
-            <SelectItem value="procesando_pago">Procesando</SelectItem>
-            <SelectItem value="pago_revisado">Aprobados</SelectItem>
-            <SelectItem value="rechazado">Rechazados</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="flex gap-2 flex-wrap">
+          {selectedPayments.length > 0 && (
+            <Button 
+              variant="outline" 
+              onClick={() => setBulkMode(true)}
+              className="font-bold"
+            >
+              Revisar {selectedPayments.length} seleccionado(s)
+            </Button>
+          )}
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los estados</SelectItem>
+              <SelectItem value="pago_guardado">Guardados</SelectItem>
+              <SelectItem value="procesando_pago">Procesando</SelectItem>
+              <SelectItem value="pago_revisado">Aprobados</SelectItem>
+              <SelectItem value="rechazado">Rechazados</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       <Card>
@@ -166,6 +229,40 @@ export default function PagosAdmin() {
                 </Button>
                 <Button className="flex-1 font-bold" onClick={() => handleReview(true)} disabled={actionLoading}>
                   <Check className="h-4 w-4 mr-2" /> Aprobar
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={bulkMode} onOpenChange={o => { if (!o) { setBulkMode(false); setComment(''); } }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Revisar {selectedPayments.length} Pago(s)</DialogTitle></DialogHeader>
+          {bulkMode && (
+            <div className="space-y-4">
+              <div className="bg-accent rounded-lg p-4 max-h-64 overflow-y-auto">
+                <div className="text-sm space-y-2">
+                  {payments.filter(p => selectedPayments.includes(p.id)).map(p => (
+                    <div key={p.id} className="border-b pb-2 last:border-b-0 last:pb-0">
+                      <p className="font-medium">{p.students?.full_name}</p>
+                      <p className="text-xs text-muted-foreground">{p.payment_concepts?.name || p.reason} - ${Number(p.amount).toLocaleString('es-CO')}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                <p className="text-sm font-medium">
+                  Total a {selectedPayments.length > 1 ? 'procesar' : 'procesar'}: <strong>${payments.filter(p => selectedPayments.includes(p.id)).reduce((sum, p) => sum + Number(p.amount), 0).toLocaleString('es-CO')}</strong>
+                </p>
+              </div>
+              <Textarea placeholder="Comentario de revisión (opcional)" value={comment} onChange={e => setComment(e.target.value)} />
+              <div className="flex gap-2">
+                <Button variant="destructive" className="flex-1 font-bold" onClick={() => handleBulkReview(false)} disabled={actionLoading}>
+                  <X className="h-4 w-4 mr-2" /> Rechazar Todos
+                </Button>
+                <Button className="flex-1 font-bold" onClick={() => handleBulkReview(true)} disabled={actionLoading}>
+                  <Check className="h-4 w-4 mr-2" /> Aprobar Todos
                 </Button>
               </div>
             </div>

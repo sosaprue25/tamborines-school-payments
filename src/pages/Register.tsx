@@ -37,7 +37,12 @@ export default function Register() {
 
   // Agregar estudiante a la lista y limpiar el form
   const handleAddStudent = (data: StudentStepInput) => {
-    setStudents(prev => [...prev, data]);
+    // Si no selecciona grado, asignar grado 3 por defecto
+    const studentData = {
+      ...data,
+      grade_id: data.grade_id || '3'
+    };
+    setStudents(prev => [...prev, studentData]);
     setCurrentStudent(null);
     studentForm.reset({ document_type: '', document_id: '', full_name: '', grade_id: '' });
   };
@@ -79,7 +84,7 @@ export default function Register() {
           _student_doc_type: student.document_type,
           _student_doc: student.document_id,
           _student_name: student.full_name,
-          _student_grade: Number(student.grade_id),
+          _student_grade: student.grade_id ? Number(student.grade_id) : 3,
           _relationship: guardianData.relationship,
         };
         // Mostrar los datos enviados para depuración
@@ -157,28 +162,36 @@ export default function Register() {
                   {studentForm.formState.errors.full_name && <p className="text-sm text-destructive mt-1">{studentForm.formState.errors.full_name.message}</p>}
                 </div>
                 <div>
-                  <Label>Grado</Label>
+                  <Label>Grado (opcional)</Label>
                   <select
                     className="border rounded px-2 py-1 text-sm mt-1 w-full"
-                    {...studentForm.register('grade_id', { required: true })}
+                    {...studentForm.register('grade_id')}
                     value={studentForm.watch('grade_id')}
                     onChange={e => studentForm.setValue('grade_id', e.target.value, { shouldValidate: true })}
                   >
-                    <option value="">Selecciona un grado...</option>
+                    <option value="">Usa el grado predeterminado</option>
                     {grades.map(g => (
                       <option key={g.id} value={g.id}>{g.name}</option>
                     ))}
                   </select>
-                  {studentForm.formState.errors.grade_id && <p className="text-sm text-destructive mt-1">{studentForm.formState.errors.grade_id.message}</p>}
                 </div>
                 <Button type="submit" className="w-full font-bold">Agregar estudiante</Button>
               </form>
               {students.length > 0 && (
                 <div className="mb-4">
                   <h3 className="font-bold mb-2">Estudiantes agregados:</h3>
-                  <ul className="list-disc pl-5 space-y-1">
+                  <ul className="space-y-2">
                     {students.map((s, i) => (
-                      <li key={i} className="text-sm">{s.full_name} — {s.document_type} {s.document_id} — {grades.find(g => g.id === s.grade_id)?.name || 'Sin asignar'}</li>
+                      <li key={i} className="text-sm flex items-center justify-between bg-accent p-2 rounded">
+                        <span>{s.full_name} — {s.document_type} {s.document_id} — {grades.find(g => String(g.id) === String(s.grade_id))?.name || 'Sin asignar'}</span>
+                        <button
+                          type="button"
+                          onClick={() => setStudents(students.filter((_, idx) => idx !== i))}
+                          className="ml-2 text-destructive hover:text-destructive/80 font-bold text-sm"
+                        >
+                          ✕
+                        </button>
+                      </li>
                     ))}
                   </ul>
                 </div>
@@ -235,7 +248,7 @@ export default function Register() {
                 <ul className="list-disc pl-5 space-y-1">
                   {students.map((s, i) => (
                     <li key={i}>
-                      {s.full_name} — {s.document_type} {s.document_id} — {grades.find(g => g.id === s.grade_id)?.name || 'Sin asignar'}
+                      {s.full_name} — {s.document_type} {s.document_id} — {grades.find(g => String(g.id) === String(s.grade_id))?.name || 'Sin asignar'}
                     </li>
                   ))}
                 </ul>

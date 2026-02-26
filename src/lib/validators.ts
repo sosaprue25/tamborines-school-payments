@@ -11,7 +11,7 @@ export const studentStepSchema = z.object({
   document_type: z.string().trim().min(1, 'Tipo de documento requerido'),
   document_id: z.string().trim().min(1, 'Documento requerido').max(20, 'Máximo 20 caracteres'),
   full_name: z.string().trim().min(1, 'Nombre requerido').max(100, 'Máximo 100 caracteres'),
-  grade_id: z.string().trim().min(1, 'Grado requerido').max(50, 'Máximo 50 caracteres'),
+  grade_id: z.string().trim().max(50, 'Máximo 50 caracteres').optional().or(z.string().max(0)),
 });
 
 export const guardianStepSchema = z.object({
