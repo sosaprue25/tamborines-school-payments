@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Users, Clock, CheckCircle, AlertTriangle, DollarSign, TrendingUp, Search } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { PaymentFloatingButton } from '@/components/PaymentFloatingButton';
 import logoTamborines from '@/assets/logo-tamborines.jpg';
 
 export default function AdminDashboard() {
@@ -459,6 +460,8 @@ export default function AdminDashboard() {
           )}
         </CardContent>
       </Card>
+
+      <PaymentFloatingButton />
     </div>
   );
 }
