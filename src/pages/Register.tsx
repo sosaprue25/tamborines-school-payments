@@ -103,19 +103,19 @@ export default function Register() {
   };
 
   const StepIndicator = () => (
-    <div className="flex items-center justify-center gap-3 mt-4">
+    <div className="flex items-center justify-center gap-1.5 sm:gap-3 mt-3 sm:mt-4 flex-wrap">
       {[
         { n: 1, label: 'Menor' },
         { n: 2, label: 'Acudiente' },
         { n: 3, label: 'Confirmar' },
       ].map(({ n, label }) => (
-        <div key={n} className="flex items-center gap-1.5">
-          <div className={`flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold ${
+        <div key={n} className="flex items-center gap-1">
+          <div className={`flex items-center justify-center w-6 sm:w-7 h-6 sm:h-7 rounded-full text-xs font-bold flex-shrink-0 ${
             n < step ? 'bg-primary text-primary-foreground' :
             n === step ? 'bg-primary text-primary-foreground' :
             'bg-muted text-muted-foreground'
           }`}>
-            {n < step ? <Check className="h-3.5 w-3.5" /> : n}
+            {n < step ? <Check className="h-3 sm:h-3.5 w-3 sm:w-3.5" /> : n}
           </div>
           <span className="text-xs text-muted-foreground hidden sm:inline">{label}</span>
         </div>
@@ -126,45 +126,45 @@ export default function Register() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-lg shadow-lg">
-        <CardHeader className="text-center pb-2">
-          <img src={logoTamborines} alt="Hogar Infantil Tamborines" className="h-16 w-16 mx-auto rounded-xl object-cover shadow" />
-          <h1 className="text-xl font-extrabold mt-2">Registro de Acudiente</h1>
+        <CardHeader className="text-center pb-3 sm:pb-4">
+          <img src={logoTamborines} alt="Hogar Infantil Tamborines" className="h-14 sm:h-16 w-14 sm:w-16 mx-auto rounded-xl object-cover shadow" />
+          <h1 className="text-lg sm:text-xl font-extrabold mt-2">Registro de Acudiente</h1>
           <StepIndicator />
         </CardHeader>
-        <CardContent className="pt-4">
+        <CardContent className="pt-4 sm:pt-6">
           {step === 1 && (
-            <div className="space-y-4">
-              <h2 className="font-bold text-foreground">Paso 1: Datos de los menores</h2>
+            <div className="space-y-4 sm:space-y-5">
+              <h2 className="font-bold text-base sm:text-lg text-foreground">Paso 1: Datos de los menores</h2>
               <form onSubmit={studentForm.handleSubmit(handleAddStudent)} className="space-y-4 border-b pb-4 mb-4">
                 <div>
-                  <Label>Tipo de documento</Label>
+                  <Label className="text-sm sm:text-base">Tipo de documento</Label>
                   <Select 
                     value={studentForm.watch('document_type')} 
                     onValueChange={v => studentForm.setValue('document_type', v, { shouldValidate: true })}
                   >
-                    <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar tipo" /></SelectTrigger>
+                    <SelectTrigger className="mt-1.5 text-sm"><SelectValue placeholder="Seleccionar tipo" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="RC">Registro Civil</SelectItem>
                       <SelectItem value="TI">Tarjeta de Identidad</SelectItem>
                       <SelectItem value="NUIP">NUIP</SelectItem>
                     </SelectContent>
                   </Select>
-                  {studentForm.formState.errors.document_type && <p className="text-sm text-destructive mt-1">{studentForm.formState.errors.document_type.message}</p>}
+                  {studentForm.formState.errors.document_type && <p className="text-xs sm:text-sm text-destructive mt-1">{studentForm.formState.errors.document_type.message}</p>}
                 </div>
                 <div>
-                  <Label>Número de documento</Label>
-                  <Input {...studentForm.register('document_id')} placeholder="Número de documento" className="mt-1" />
-                  {studentForm.formState.errors.document_id && <p className="text-sm text-destructive mt-1">{studentForm.formState.errors.document_id.message}</p>}
+                  <Label className="text-sm sm:text-base">Número de documento</Label>
+                  <Input {...studentForm.register('document_id')} placeholder="Número de documento" className="mt-1.5 text-sm" />
+                  {studentForm.formState.errors.document_id && <p className="text-xs sm:text-sm text-destructive mt-1">{studentForm.formState.errors.document_id.message}</p>}
                 </div>
                 <div>
-                  <Label>Nombre completo del menor</Label>
-                  <Input {...studentForm.register('full_name')} className="mt-1" />
-                  {studentForm.formState.errors.full_name && <p className="text-sm text-destructive mt-1">{studentForm.formState.errors.full_name.message}</p>}
+                  <Label className="text-sm sm:text-base">Nombre completo del menor</Label>
+                  <Input {...studentForm.register('full_name')} className="mt-1.5 text-sm" />
+                  {studentForm.formState.errors.full_name && <p className="text-xs sm:text-sm text-destructive mt-1">{studentForm.formState.errors.full_name.message}</p>}
                 </div>
                 <div>
-                  <Label>Grado (opcional)</Label>
+                  <Label className="text-sm sm:text-base">Grado (opcional)</Label>
                   <select
-                    className="border rounded px-2 py-1 text-sm mt-1 w-full"
+                    className="border rounded px-3 py-2.5 text-sm mt-1.5 w-full focus:outline-none focus:ring"
                     {...studentForm.register('grade_id')}
                     value={studentForm.watch('grade_id')}
                     onChange={e => studentForm.setValue('grade_id', e.target.value, { shouldValidate: true })}
@@ -175,19 +175,19 @@ export default function Register() {
                     ))}
                   </select>
                 </div>
-                <Button type="submit" className="w-full font-bold">Agregar estudiante</Button>
+                <Button type="submit" className="w-full font-bold py-2.5 h-auto text-sm">Agregar estudiante</Button>
               </form>
               {students.length > 0 && (
                 <div className="mb-4">
-                  <h3 className="font-bold mb-2">Estudiantes agregados:</h3>
+                  <h3 className="font-bold mb-2 text-sm sm:text-base">Estudiantes agregados:</h3>
                   <ul className="space-y-2">
                     {students.map((s, i) => (
-                      <li key={i} className="text-sm flex items-center justify-between bg-accent p-2 rounded">
-                        <span>{s.full_name} — {s.document_type} {s.document_id} — {grades.find(g => String(g.id) === String(s.grade_id))?.name || 'Sin asignar'}</span>
+                      <li key={i} className="text-xs sm:text-sm flex items-center justify-between bg-accent p-2.5 sm:p-3 rounded gap-2">
+                        <span className="truncate">{s.full_name} — {s.document_type} {s.document_id} — {grades.find(g => String(g.id) === String(s.grade_id))?.name || 'Sin asignar'}</span>
                         <button
                           type="button"
                           onClick={() => setStudents(students.filter((_, idx) => idx !== i))}
-                          className="ml-2 text-destructive hover:text-destructive/80 font-bold text-sm"
+                          className="text-destructive hover:text-destructive/80 font-bold flex-shrink-0 text-base"
                         >
                           ✕
                         </button>
@@ -196,81 +196,81 @@ export default function Register() {
                   </ul>
                 </div>
               )}
-              <Button onClick={handleStep1} className="w-full font-bold">Siguiente →</Button>
+              <Button onClick={handleStep1} className="w-full font-bold py-2.5 h-auto text-sm">Siguiente →</Button>
             </div>
           )}
 
           {step === 2 && (
-            <form onSubmit={guardianForm.handleSubmit(handleStep2)} className="space-y-4">
-              <h2 className="font-bold text-foreground">Paso 2: Datos del acudiente</h2>
+            <form onSubmit={guardianForm.handleSubmit(handleStep2)} className="space-y-4 sm:space-y-5">
+              <h2 className="font-bold text-base sm:text-lg text-foreground">Paso 2: Datos del acudiente</h2>
               <div>
-                <Label>Nombre completo</Label>
-                <Input {...guardianForm.register('full_name')} className="mt-1" />
-                {guardianForm.formState.errors.full_name && <p className="text-sm text-destructive mt-1">{guardianForm.formState.errors.full_name.message}</p>}
+                <Label className="text-sm sm:text-base">Nombre completo</Label>
+                <Input {...guardianForm.register('full_name')} className="mt-1.5 text-sm" />
+                {guardianForm.formState.errors.full_name && <p className="text-xs sm:text-sm text-destructive mt-1">{guardianForm.formState.errors.full_name.message}</p>}
               </div>
               <div>
-                <Label>Cédula</Label>
-                <Input {...guardianForm.register('document_id')} placeholder="Número de cédula" className="mt-1" />
-                {guardianForm.formState.errors.document_id && <p className="text-sm text-destructive mt-1">{guardianForm.formState.errors.document_id.message}</p>}
+                <Label className="text-sm sm:text-base">Cédula</Label>
+                <Input {...guardianForm.register('document_id')} placeholder="Número de cédula" className="mt-1.5 text-sm" />
+                {guardianForm.formState.errors.document_id && <p className="text-xs sm:text-sm text-destructive mt-1">{guardianForm.formState.errors.document_id.message}</p>}
               </div>
               <div>
-                <Label>Teléfono</Label>
-                <Input {...guardianForm.register('phone')} placeholder="3001234567" className="mt-1" />
-                {guardianForm.formState.errors.phone && <p className="text-sm text-destructive mt-1">{guardianForm.formState.errors.phone.message}</p>}
+                <Label className="text-sm sm:text-base">Teléfono</Label>
+                <Input {...guardianForm.register('phone')} placeholder="3001234567" className="mt-1.5 text-sm" />
+                {guardianForm.formState.errors.phone && <p className="text-xs sm:text-sm text-destructive mt-1">{guardianForm.formState.errors.phone.message}</p>}
               </div>
               <div>
-                <Label>Parentesco con el menor</Label>
-                <Input {...guardianForm.register('relationship')} placeholder="Ej: Madre, Padre, Tío" className="mt-1" />
-                {guardianForm.formState.errors.relationship && <p className="text-sm text-destructive mt-1">{guardianForm.formState.errors.relationship.message}</p>}
+                <Label className="text-sm sm:text-base">Parentesco con el menor</Label>
+                <Input {...guardianForm.register('relationship')} placeholder="Ej: Madre, Padre, Tío" className="mt-1.5 text-sm" />
+                {guardianForm.formState.errors.relationship && <p className="text-xs sm:text-sm text-destructive mt-1">{guardianForm.formState.errors.relationship.message}</p>}
               </div>
               <div>
-                <Label>Correo electrónico</Label>
-                <Input type="email" {...guardianForm.register('email')} className="mt-1" />
-                {guardianForm.formState.errors.email && <p className="text-sm text-destructive mt-1">{guardianForm.formState.errors.email.message}</p>}
+                <Label className="text-sm sm:text-base">Correo electrónico</Label>
+                <Input type="email" {...guardianForm.register('email')} className="mt-1.5 text-sm" />
+                {guardianForm.formState.errors.email && <p className="text-xs sm:text-sm text-destructive mt-1">{guardianForm.formState.errors.email.message}</p>}
               </div>
               <div>
-                <Label>Contraseña</Label>
-                <Input type="password" {...guardianForm.register('password')} placeholder="Mínimo 6 caracteres" className="mt-1" />
-                {guardianForm.formState.errors.password && <p className="text-sm text-destructive mt-1">{guardianForm.formState.errors.password.message}</p>}
+                <Label className="text-sm sm:text-base">Contraseña</Label>
+                <Input type="password" {...guardianForm.register('password')} placeholder="Mínimo 6 caracteres" className="mt-1.5 text-sm" />
+                {guardianForm.formState.errors.password && <p className="text-xs sm:text-sm text-destructive mt-1">{guardianForm.formState.errors.password.message}</p>}
               </div>
-              <div className="flex gap-2">
-                <Button type="button" variant="outline" onClick={() => setStep(1)} className="flex-1">← Atrás</Button>
-                <Button type="submit" className="flex-1 font-bold">Siguiente →</Button>
+              <div className="flex gap-2 pt-2">
+                <Button type="button" variant="outline" onClick={() => setStep(1)} className="flex-1 py-2.5 h-auto text-sm">← Atrás</Button>
+                <Button type="submit" className="flex-1 font-bold py-2.5 h-auto text-sm">Siguiente →</Button>
               </div>
             </form>
           )}
 
           {step === 3 && (
-            <div className="space-y-4">
-              <h2 className="font-bold text-foreground">Paso 3: Confirmación</h2>
-              <div className="bg-accent rounded-lg p-4 space-y-1.5 text-sm">
-                <h3 className="font-bold text-accent-foreground">Estudiantes</h3>
+            <div className="space-y-4 sm:space-y-5">
+              <h2 className="font-bold text-base sm:text-lg text-foreground">Paso 3: Confirmación</h2>
+              <div className="bg-accent rounded-lg p-3 sm:p-4 space-y-1.5 text-xs sm:text-sm">
+                <h3 className="font-bold text-accent-foreground text-sm sm:text-base">Estudiantes</h3>
                 <ul className="list-disc pl-5 space-y-1">
                   {students.map((s, i) => (
-                    <li key={i}>
+                    <li key={i} className="break-words">
                       {s.full_name} — {s.document_type} {s.document_id} — {grades.find(g => String(g.id) === String(s.grade_id))?.name || 'Sin asignar'}
                     </li>
                   ))}
                 </ul>
               </div>
-              <div className="bg-accent rounded-lg p-4 space-y-1.5 text-sm">
-                <h3 className="font-bold text-accent-foreground">Datos del acudiente</h3>
-                <p>Nombre: <strong>{guardianData?.full_name}</strong></p>
+              <div className="bg-accent rounded-lg p-3 sm:p-4 space-y-1.5 text-xs sm:text-sm">
+                <h3 className="font-bold text-accent-foreground text-sm sm:text-base">Datos del acudiente</h3>
+                <p>Nombre: <strong className="break-words">{guardianData?.full_name}</strong></p>
                 <p>Cédula: <strong>{guardianData?.document_id}</strong></p>
                 <p>Teléfono: <strong>{guardianData?.phone}</strong></p>
                 <p>Parentesco: <strong>{guardianData?.relationship}</strong></p>
-                <p>Correo: <strong>{guardianData?.email}</strong></p>
+                <p>Correo: <strong className="break-all">{guardianData?.email}</strong></p>
               </div>
-              <div className="flex gap-2">
-                <Button type="button" variant="outline" onClick={() => setStep(2)} className="flex-1">← Atrás</Button>
-                <Button onClick={handleSubmit} disabled={loading} className="flex-1 font-bold">
-                  {loading ? 'Registrando...' : '✓ Confirmar Registro'}
+              <div className="flex gap-2 pt-2">
+                <Button type="button" variant="outline" onClick={() => setStep(2)} className="flex-1 py-2.5 h-auto text-sm">← Atrás</Button>
+                <Button onClick={handleSubmit} disabled={loading} className="flex-1 font-bold py-2.5 h-auto text-sm">
+                  {loading ? 'Registrando...' : '✓ Confirmar'}
                 </Button>
               </div>
             </div>
           )}
 
-          <p className="text-center text-sm text-muted-foreground mt-5">
+          <p className="text-center text-xs sm:text-sm text-muted-foreground mt-6 sm:mt-8">
             ¿Ya tienes cuenta?{' '}
             <Link to="/login" className="text-primary hover:underline font-bold">Inicia sesión</Link>
           </p>

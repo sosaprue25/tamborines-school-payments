@@ -227,19 +227,20 @@ export default function AdminDashboard() {
   };
 
   if (loading) return (
-    <div className="flex items-center justify-center p-12">
+    <div className="flex items-center justify-center min-h-screen sm:min-h-[60vh] p-4">
       <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
     </div>
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <img src={logoTamborines} alt="Tamborines" className="h-10 w-10 rounded-lg object-cover shadow" />
-        <h1 className="text-2xl font-extrabold">Panel de Administración</h1>
+    <div className="w-full px-4 sm:px-6 lg:px-8">
+    <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <img src={logoTamborines} alt="Tamborines" className="h-8 sm:h-10 w-8 sm:w-10 rounded-lg object-cover shadow flex-shrink-0" />
+        <h1 className="text-lg sm:text-2xl font-extrabold">Panel de Administración</h1>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-4">
         <KPICard title="Total Estudiantes" value={kpis.totalStudents} icon={Users} />
         <div onClick={() => setShowDebtorsModal(true)} className="cursor-pointer">
           <KPICard
@@ -261,11 +262,11 @@ export default function AdminDashboard() {
 
       {/* Modal de deudores por mes */}
       <Dialog open={showDebtorsModal} onOpenChange={setShowDebtorsModal}>
-        <DialogContent className="max-w-3xl">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-3xl max-h-[95vh]">
           <DialogHeader>
-            <DialogTitle>Deudores por Mes</DialogTitle>
+            <DialogTitle className="text-lg sm:text-base">Deudores por Mes</DialogTitle>
           </DialogHeader>
-          <div className="overflow-x-auto max-h-[70vh]">
+          <div className="overflow-y-auto max-h-[calc(95vh-120px)]">
             {(() => {
               // Solo mostrar meses actuales o anteriores
               const now = new Date();
@@ -286,22 +287,22 @@ export default function AdminDashboard() {
                   return bm - am;
                 })
                 .map(([key, debtors]: any) => (
-                  <div key={key} className="mb-6">
-                    <h3 className="font-bold mb-2 text-primary">
+                  <div key={key} className="mb-4 sm:mb-6">
+                    <h3 className="font-bold mb-2 text-primary text-sm sm:text-base">
                       {`Mes: ${key.split('-')[1].toString().padStart(2, '0')}/${key.split('-')[0]}`} ({debtors.length} deudores)
                     </h3>
-                    <div className="overflow-x-auto">
-                      <Table>
+                    <div className="overflow-x-auto -mx-4 sm:mx-0">
+                      <Table className="text-sm">
                         <TableHeader>
                           <TableRow>
-                            <TableHead>Estudiante</TableHead>
-                            <TableHead>Documento</TableHead>
-                            <TableHead>Grado</TableHead>
-                            <TableHead>Acudiente</TableHead>
-                            <TableHead>Teléfono</TableHead>
-                            <TableHead>Concepto</TableHead>
-                            <TableHead className="text-right">Debe</TableHead>
-                            <TableHead className="text-right">Pagado</TableHead>
+                            <TableHead className="text-xs sm:text-sm">Estudiante</TableHead>
+                            <TableHead className="text-xs sm:text-sm">Documento</TableHead>
+                            <TableHead className="text-xs sm:text-sm">Grado</TableHead>
+                            <TableHead className="text-xs sm:text-sm">Acudiente</TableHead>
+                            <TableHead className="text-xs sm:text-sm">Teléfono</TableHead>
+                            <TableHead className="text-xs sm:text-sm">Concepto</TableHead>
+                            <TableHead className="text-right text-xs sm:text-sm">Debe</TableHead>
+                            <TableHead className="text-right text-xs sm:text-sm">Pagado</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -330,12 +331,12 @@ export default function AdminDashboard() {
 
       {/* Tabla de estudiantes con resumen financiero */}
       <Card>
-        <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <CardTitle>Estudiantes - Resumen Financiero</CardTitle>
-            <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto items-center">
+        <CardHeader className="px-4 sm:px-6 py-4 sm:py-6">
+          <div className="flex flex-col gap-4">
+            <CardTitle className="text-lg sm:text-base">Estudiantes - Resumen Financiero</CardTitle>
+            <div className="flex flex-col gap-3">
               <select
-                className="border rounded px-2 py-1 text-sm"
+                className="border rounded px-3 py-2.5 text-sm w-full focus:outline-none focus:ring"
                 value={gradeFilter}
                 onChange={e => setGradeFilter(e.target.value)}
               >
@@ -345,40 +346,40 @@ export default function AdminDashboard() {
                   <option key={g} value={g}>{g}</option>
                 ))}
               </select>
-              <div className="relative max-w-xs w-full">
+              <div className="relative w-full">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Buscar por nombre o documento..."
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
-                  className="pl-9"
+                  className="pl-9 text-sm"
                   disabled={!gradeFilter}
                 />
               </div>
             </div>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-4 sm:px-6">
           {!gradeFilter ? (
-            <p className="text-muted-foreground text-center py-6">Selecciona un grado para ver estudiantes.</p>
+            <p className="text-muted-foreground text-center py-6 text-sm">Selecciona un grado para ver estudiantes.</p>
           ) : filteredStudents.length === 0 ? (
-            <p className="text-muted-foreground text-center py-6">No se encontraron estudiantes.</p>
+            <p className="text-muted-foreground text-center py-6 text-sm">No se encontraron estudiantes.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
+            <div className="overflow-x-auto -mx-4 sm:mx-0">
+              <Table className="text-sm">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Tipo Doc</TableHead>
-                    <TableHead>Documento</TableHead>
-                    <TableHead>Nombre</TableHead>
-                    <TableHead>Grado</TableHead>
-                    <TableHead>Acudiente</TableHead>
-                    <TableHead className="text-right">Facturado</TableHead>
-                    <TableHead className="text-right">Pagado</TableHead>
-                    <TableHead className="text-right">Pendiente</TableHead>
-                    <TableHead>Último mes pagado</TableHead>
-                    <TableHead>Siguiente a pagar</TableHead>
-                    <TableHead>Estado</TableHead>
+                    <TableHead className="text-xs">Tipo Doc</TableHead>
+                    <TableHead className="text-xs">Documento</TableHead>
+                    <TableHead className="text-xs">Nombre</TableHead>
+                    <TableHead className="text-xs">Grado</TableHead>
+                    <TableHead className="text-xs">Acudiente</TableHead>
+                    <TableHead className="text-right text-xs">Facturado</TableHead>
+                    <TableHead className="text-right text-xs">Pagado</TableHead>
+                    <TableHead className="text-right text-xs">Pendiente</TableHead>
+                    <TableHead className="text-xs">Últ mes pagado</TableHead>
+                    <TableHead className="text-xs">Sig a pagar</TableHead>
+                    <TableHead className="text-xs">Estado</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -424,22 +425,22 @@ export default function AdminDashboard() {
 
       {/* Pagos recientes */}
       <Card>
-        <CardHeader><CardTitle>Pagos Recientes</CardTitle></CardHeader>
-        <CardContent>
+        <CardHeader className="px-4 sm:px-6 py-4 sm:py-6"><CardTitle className="text-lg sm:text-base">Pagos Recientes</CardTitle></CardHeader>
+        <CardContent className="px-4 sm:px-6">
           {recent.length === 0 ? (
-            <p className="text-muted-foreground text-center py-6">Sin pagos registrados.</p>
+            <p className="text-muted-foreground text-center py-6 text-sm">Sin pagos registrados.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
+            <div className="overflow-x-auto -mx-4 sm:mx-0">
+              <Table className="text-sm">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Fecha</TableHead>
-                    <TableHead>Tipo Doc</TableHead>
-                    <TableHead>Documento</TableHead>
-                    <TableHead>Estudiante</TableHead>
-                    <TableHead>Concepto</TableHead>
-                    <TableHead className="text-right">Monto</TableHead>
-                    <TableHead>Estado</TableHead>
+                    <TableHead className="text-xs">Fecha</TableHead>
+                    <TableHead className="text-xs">Tipo Doc</TableHead>
+                    <TableHead className="text-xs">Documento</TableHead>
+                    <TableHead className="text-xs">Estudiante</TableHead>
+                    <TableHead className="text-xs">Concepto</TableHead>
+                    <TableHead className="text-right text-xs">Monto</TableHead>
+                    <TableHead className="text-xs">Estado</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -462,6 +463,7 @@ export default function AdminDashboard() {
       </Card>
 
       <PaymentFloatingButton />
+    </div>
     </div>
   );
 }

@@ -35,7 +35,7 @@ function MultiSelectEstudiante({ students, selected, onChange, error }: MultiSel
   return (
     <div className="relative mt-1">
       <input
-        className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring ${error ? 'border-destructive' : 'border-input'}`}
+        className={`w-full border rounded px-3 py-2.5 text-sm focus:outline-none focus:ring ${error ? 'border-destructive' : 'border-input'}`}
         placeholder="Buscar o seleccionar estudiante(s)"
         value={input}
         onChange={e => {
@@ -47,11 +47,11 @@ function MultiSelectEstudiante({ students, selected, onChange, error }: MultiSel
         autoComplete="off"
       />
       {showDropdown && filtered.length > 0 && (
-        <ul className="absolute z-10 bg-white border w-full mt-1 rounded shadow max-h-48 overflow-auto">
+        <ul className="absolute z-10 bg-white border w-full mt-1 rounded shadow max-h-48 overflow-auto left-0 right-0 sm:max-h-64">
           {filtered.map(s => (
             <li
               key={s.id}
-              className={`px-3 py-2 cursor-pointer hover:bg-primary/10 ${selected.includes(s.id) ? 'bg-primary/10 font-bold' : ''}`}
+              className={`px-3 py-2.5 text-sm cursor-pointer hover:bg-primary/10 ${selected.includes(s.id) ? 'bg-primary/10 font-bold' : ''}`}
               onMouseDown={() => {
                 if (selected.includes(s.id)) {
                   onChange(selected.filter(id => id !== s.id));
@@ -67,19 +67,19 @@ function MultiSelectEstudiante({ students, selected, onChange, error }: MultiSel
         </ul>
       )}
       {selected.length > 0 && (
-        <div className="flex flex-wrap gap-1 mt-2">
+        <div className="flex flex-wrap gap-2 mt-2">
           {selected.map(id => {
             const s = students.find(x => x.id === id);
             return s ? (
               <span key={id} className="bg-primary/10 px-2 py-1 rounded text-xs flex items-center gap-1">
-                {s.full_name}
-                <button type="button" onClick={() => onChange(selected.filter(x => x !== id))} className="ml-1 text-destructive">×</button>
+                <span className="truncate max-w-[120px] sm:max-w-none">{s.full_name}</span>
+                <button type="button" onClick={() => onChange(selected.filter(x => x !== id))} className="ml-1 text-destructive flex-shrink-0">×</button>
               </span>
             ) : null;
           })}
         </div>
       )}
-      {error && <p className="text-sm text-destructive mt-1">{error}</p>}
+      {error && <p className="text-xs sm:text-sm text-destructive mt-1">{error}</p>}
     </div>
   );
 }
@@ -101,7 +101,7 @@ function MultiSelectConcepto({ concepts, selected, onChange, error }: MultiSelec
   return (
     <div className="relative mt-1">
       <input
-        className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring ${error ? 'border-destructive' : 'border-input'}`}
+        className={`w-full border rounded px-3 py-2.5 text-sm focus:outline-none focus:ring ${error ? 'border-destructive' : 'border-input'}`}
         placeholder="Buscar o escribir concepto(s)"
         value={input}
         onChange={e => {
@@ -113,11 +113,11 @@ function MultiSelectConcepto({ concepts, selected, onChange, error }: MultiSelec
         autoComplete="off"
       />
       {showDropdown && filtered.length > 0 && (
-        <ul className="absolute z-10 bg-white border w-full mt-1 rounded shadow max-h-48 overflow-auto">
+        <ul className="absolute z-10 bg-white border w-full mt-1 rounded shadow max-h-48 overflow-auto left-0 right-0 sm:max-h-64">
           {filtered.map(c => (
             <li
               key={c.id}
-              className={`px-3 py-2 cursor-pointer hover:bg-primary/10 ${selected.includes(c.id) ? 'bg-primary/10 font-bold' : ''}`}
+              className={`px-3 py-2.5 text-sm cursor-pointer hover:bg-primary/10 ${selected.includes(c.id) ? 'bg-primary/10 font-bold' : ''}`}
               onMouseDown={() => {
                 if (selected.includes(c.id)) {
                   onChange(selected.filter(id => id !== c.id));
@@ -133,19 +133,19 @@ function MultiSelectConcepto({ concepts, selected, onChange, error }: MultiSelec
         </ul>
       )}
       {selected.length > 0 && (
-        <div className="flex flex-wrap gap-1 mt-2">
+        <div className="flex flex-wrap gap-2 mt-2">
           {selected.map(id => {
             const c = concepts.find(x => x.id === id);
             return c ? (
               <span key={id} className="bg-primary/10 px-2 py-1 rounded text-xs flex items-center gap-1">
-                {c.name}
-                <button type="button" onClick={() => onChange(selected.filter(x => x !== id))} className="ml-1 text-destructive">×</button>
+                <span className="truncate max-w-[120px] sm:max-w-none">{c.name}</span>
+                <button type="button" onClick={() => onChange(selected.filter(x => x !== id))} className="ml-1 text-destructive flex-shrink-0">×</button>
               </span>
             ) : null;
           })}
         </div>
       )}
-      {error && <p className="text-sm text-destructive mt-1">{error}</p>}
+      {error && <p className="text-xs sm:text-sm text-destructive mt-1">{error}</p>}
     </div>
   );
 }
@@ -414,10 +414,44 @@ export default function SubirComprobante() {
 
       // Para cada estudiante seleccionado
       for (const studentId of selectedStudentIds) {
-        const studentAmount = studentPaymentAmounts[studentId] || 0;
+        const totalStudentPayment = studentPaymentAmounts[studentId] || 0;
         
-        // Para cada concepto seleccionado
+        // Obtener los charges para este estudiante en los conceptos seleccionados
+        const studentCharges = charges.filter(
+          c => c.student_id === studentId && selectedConceptIds.includes(c.concept_id)
+        );
+        
+        // Distribuir el monto total entre los conceptos seleccionados
+        const paymentDistribution: Record<string, number> = {};
+        
+        // Ordenar los conceptos seleccionados en el orden que fueron escogidos
+        const orderedConceptIds = selectedConceptIds;
+        
+        let remainingAmount = totalStudentPayment;
+        
+        for (let i = 0; i < orderedConceptIds.length; i++) {
+          const conceptId = orderedConceptIds[i];
+          const isLastConcept = i === orderedConceptIds.length - 1;
+          
+          // Obtener el monto owed para este concepto
+          const chargeForConcept = studentCharges.find(c => c.concept_id === conceptId);
+          const amountDue = chargeForConcept ? Number(chargeForConcept.amount_due) : 0;
+          
+          if (isLastConcept) {
+            // En el último concepto, asignar todo lo que queda
+            paymentDistribution[conceptId] = remainingAmount;
+          } else {
+            // En los demás, asignar hasta el monto owed
+            const amountToAssign = Math.min(remainingAmount, amountDue);
+            paymentDistribution[conceptId] = amountToAssign;
+            remainingAmount -= amountToAssign;
+          }
+        }
+        
+        // Crear los registros de pago con los montos distribuidos
         for (const conceptId of selectedConceptIds) {
+          const amountToRecord = paymentDistribution[conceptId] || 0;
+          
           const { data: charge } = await supabase
             .from('student_charges')
             .select('id')
@@ -431,7 +465,7 @@ export default function SubirComprobante() {
             concept_id: conceptId,
             charge_id: charge?.id || null,
             reason: data.reason,
-            amount: studentAmount,
+            amount: amountToRecord,
             receipt_path: filePath,
             receipt_mime: file.type,
             status: 'pago_guardado',
@@ -452,7 +486,7 @@ export default function SubirComprobante() {
 
   if (checking) {
     return (
-      <div className="flex items-center justify-center p-12">
+      <div className="flex items-center justify-center min-h-screen sm:min-h-[60vh] p-4">
         <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
       </div>
     );
@@ -473,21 +507,21 @@ export default function SubirComprobante() {
 
   if (!activated) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Card className="max-w-md w-full text-center">
-          <CardContent className="py-12 space-y-4">
+      <div className="flex items-center justify-center min-h-screen sm:min-h-[60vh] p-4">
+        <Card className="w-full max-w-sm text-center">
+          <CardContent className="py-8 sm:py-12 space-y-4">
             <img 
               src={logoTamborines} 
               alt="Tamborines" 
-              className="h-20 w-20 mx-auto rounded-2xl object-cover shadow" 
+              className="h-16 sm:h-20 w-16 sm:w-20 mx-auto rounded-2xl object-cover shadow" 
             />
-            <Clock className="h-12 w-12 text-warning mx-auto" />
-            <h2 className="text-xl font-extrabold">Cuenta Pendiente de Activación</h2>
-            <p className="text-muted-foreground text-sm">
+            <Clock className="h-10 sm:h-12 w-10 sm:w-12 text-warning mx-auto" />
+            <h2 className="text-lg sm:text-xl font-extrabold">Cuenta Pendiente de Activación</h2>
+            <p className="text-muted-foreground text-xs sm:text-sm px-2">
               Tu cuenta aún no ha sido activada. El administrador debe asignarte el valor de la mensualidad antes de que puedas subir comprobantes.
             </p>
-            <Link to="/panel">
-              <Button variant="outline" className="mt-4">
+            <Link to="/panel" className="block">
+              <Button variant="outline" className="w-full mt-4">
                 <ArrowLeft className="h-4 w-4 mr-2" /> Volver al panel
               </Button>
             </Link>
@@ -498,128 +532,130 @@ export default function SubirComprobante() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-4">
-      <Link 
-        to="/panel" 
-        className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground font-medium"
-      >
-        <ArrowLeft className="h-4 w-4 mr-1" /> Volver al panel
-      </Link>
-      
-      <h1 className="text-2xl font-extrabold">Subir Comprobante de Pago</h1>
-      
-      <Card>
-        <CardContent className="pt-6">
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-            {/* Estudiantes */}
-            <div>
-              <Label>Estudiantes *</Label>
-              <MultiSelectEstudiante
-                students={students}
-                selected={selectedStudentIds}
-                onChange={handleStudentChange}
-                error={errors.student_id?.message}
-              />
-            </div>
-
-            {/* Conceptos/Meses */}
-            <div>
-              <Label>Conceptos/Meses *</Label>
-              <MultiSelectConcepto
-                concepts={concepts}
-                selected={selectedConceptIds}
-                onChange={handleConceptsChange}
-                error={errors.concept_id?.message}
-              />
-            </div>
-
-            {/* Razón del pago */}
-            <div>
-              <Label>Razón del pago *</Label>
-              <Select onValueChange={v => setValue('reason', v as any)}>
-                <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Seleccionar razón" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="mensualidad">Mensualidad</SelectItem>
-                  <SelectItem value="inscripcion">Inscripción</SelectItem>
-                  <SelectItem value="otro">Otro</SelectItem>
-                </SelectContent>
-              </Select>
-              {errors.reason && (
-                <p className="text-sm text-destructive mt-1">{errors.reason.message}</p>
-              )}
-            </div>
-
-            {/* Montos por estudiante */}
-            {selectedStudentIds.length > 0 && (
-              <div className="border rounded-lg p-4 bg-muted/50">
-                <h3 className="font-semibold mb-3 text-sm">Monto a pagar por estudiante</h3>
-                <div className="space-y-3">
-                  {selectedStudentIds.map(studentId => {
-                    const student = students.find(s => s.id === studentId);
-                    const amount = studentPaymentAmounts[studentId] || 0;
-                    return (
-                      <div key={studentId} className="flex items-end gap-3">
-                        <div className="flex-1">
-                          <Label className="text-xs text-muted-foreground">{student?.full_name}</Label>
-                          <Input 
-                            type="number" 
-                            step="any" 
-                            value={amount}
-                            onChange={e => {
-                              const newAmounts = { ...studentPaymentAmounts, [studentId]: parseFloat(e.target.value) || 0 };
-                              setStudentPaymentAmounts(newAmounts);
-                              const totalAmount = Object.values(newAmounts).reduce((sum, a) => sum + a, 0);
-                              setValue('amount', totalAmount);
-                            }}
-                            className="mt-1"
-                            placeholder="0" 
-                          />
-                        </div>
-                        <div className="text-right text-sm font-medium">
-                          ${amount.toLocaleString('es-CO')}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="border-t mt-3 pt-3 flex justify-between items-center font-semibold">
-                  <span>Total:</span>
-                  <span>${Object.values(studentPaymentAmounts).reduce((a, b) => a + b, 0).toLocaleString('es-CO')}</span>
-                </div>
+    <div className="w-full px-4 sm:px-6 lg:px-8">
+      <div className="max-w-2xl mx-auto space-y-4">
+        <Link 
+          to="/panel" 
+          className="inline-flex items-center text-xs sm:text-sm text-muted-foreground hover:text-foreground font-medium"
+        >
+          <ArrowLeft className="h-4 w-4 mr-1 flex-shrink-0" /> Volver al panel
+        </Link>
+        
+        <h1 className="text-xl sm:text-2xl font-extrabold">Subir Comprobante de Pago</h1>
+        
+        <Card className="w-full">
+          <CardContent className="pt-5 sm:pt-6 px-4 sm:px-6">
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 sm:space-y-6">
+              {/* Estudiantes */}
+              <div>
+                <Label className="text-sm sm:text-base">Estudiantes *</Label>
+                <MultiSelectEstudiante
+                  students={students}
+                  selected={selectedStudentIds}
+                  onChange={handleStudentChange}
+                  error={errors.student_id?.message}
+                />
               </div>
-            )}
 
-            {/* Comprobante */}
-            <div>
-              <Label>Comprobante (PDF, JPG, PNG - máx 8MB) *</Label>
-              <Input 
-                type="file" 
-                accept=".pdf,.jpg,.jpeg,.png" 
-                onChange={e => setFile(e.target.files?.[0] || null)} 
-                className="mt-1" 
-              />
-            </div>
+              {/* Conceptos/Meses */}
+              <div>
+                <Label className="text-sm sm:text-base">Conceptos/Meses *</Label>
+                <MultiSelectConcepto
+                  concepts={concepts}
+                  selected={selectedConceptIds}
+                  onChange={handleConceptsChange}
+                  error={errors.concept_id?.message}
+                />
+              </div>
 
-            {/* Observaciones */}
-            <div>
-              <Label>Observaciones (opcional)</Label>
-              <Textarea 
-                {...register('note')} 
-                placeholder="Alguna nota adicional..." 
-                className="mt-1" 
-              />
-            </div>
+              {/* Razón del pago */}
+              <div>
+                <Label className="text-sm sm:text-base">Razón del pago *</Label>
+                <Select onValueChange={v => setValue('reason', v as any)}>
+                  <SelectTrigger className="mt-1">
+                    <SelectValue placeholder="Seleccionar razón" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="mensualidad">Mensualidad</SelectItem>
+                    <SelectItem value="inscripcion">Inscripción</SelectItem>
+                    <SelectItem value="otro">Otro</SelectItem>
+                  </SelectContent>
+                </Select>
+                {errors.reason && (
+                  <p className="text-xs sm:text-sm text-destructive mt-1">{errors.reason.message}</p>
+                )}
+              </div>
 
-            {/* Botón de envío */}
-            <Button type="submit" className="w-full font-bold" disabled={loading}>
-              <Upload className="h-4 w-4 mr-2" />
-              {loading ? 'Enviando...' : 'Enviar Comprobante'}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+              {/* Montos por estudiante */}
+              {selectedStudentIds.length > 0 && (
+                <div className="border rounded-lg p-3 sm:p-4 bg-muted/50">
+                  <h3 className="font-semibold mb-3 text-xs sm:text-sm">Monto a pagar por estudiante</h3>
+                  <div className="space-y-3">
+                    {selectedStudentIds.map(studentId => {
+                      const student = students.find(s => s.id === studentId);
+                      const amount = studentPaymentAmounts[studentId] || 0;
+                      return (
+                        <div key={studentId} className="flex flex-col sm:flex-row items-start sm:items-end gap-2 sm:gap-3">
+                          <div className="flex-1 w-full min-w-0">
+                            <Label className="text-xs text-muted-foreground">{student?.full_name}</Label>
+                            <Input 
+                              type="number" 
+                              step="any" 
+                              value={amount}
+                              onChange={e => {
+                                const newAmounts = { ...studentPaymentAmounts, [studentId]: parseFloat(e.target.value) || 0 };
+                                setStudentPaymentAmounts(newAmounts);
+                                const totalAmount = Object.values(newAmounts).reduce((sum, a) => sum + a, 0);
+                                setValue('amount', totalAmount);
+                              }}
+                              className="mt-1 text-sm"
+                              placeholder="0" 
+                            />
+                          </div>
+                          <div className="text-right text-xs sm:text-sm font-medium flex-shrink-0">
+                            ${amount.toLocaleString('es-CO')}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="border-t mt-3 pt-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 font-semibold text-sm">
+                    <span>Total:</span>
+                    <span>${Object.values(studentPaymentAmounts).reduce((a, b) => a + b, 0).toLocaleString('es-CO')}</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Comprobante */}
+              <div>
+                <Label className="text-sm sm:text-base">Comprobante (PDF, JPG, PNG - máx 8MB) *</Label>
+                <Input 
+                  type="file" 
+                  accept=".pdf,.jpg,.jpeg,.png" 
+                  onChange={e => setFile(e.target.files?.[0] || null)} 
+                  className="mt-1" 
+                />
+              </div>
+
+              {/* Observaciones */}
+              <div>
+                <Label className="text-sm sm:text-base">Observaciones (opcional)</Label>
+                <Textarea 
+                  {...register('note')} 
+                  placeholder="Alguna nota adicional..." 
+                  className="mt-1 text-sm min-h-[100px]" 
+                />
+              </div>
+
+              {/* Botón de envío */}
+              <Button type="submit" className="w-full font-bold py-2.5 sm:py-3 text-sm sm:text-base h-auto" disabled={loading}>
+                <Upload className="h-4 w-4 mr-2 flex-shrink-0" />
+                {loading ? 'Enviando...' : 'Enviar Comprobante'}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

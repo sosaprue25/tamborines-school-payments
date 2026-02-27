@@ -133,25 +133,25 @@ export default function PagosAdmin() {
     else setSelectedPayments(filtered.map(p => p.id));
   };
 
-  if (loading) return <div className="flex items-center justify-center p-12"><div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
+  if (loading) return <div className="min-h-screen sm:min-h-[60vh] flex items-center justify-center p-4"><div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
 
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">Gestión de Pagos</h1>
+    <div className="space-y-4 sm:space-y-6 w-full px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+      <div className="flex flex-col gap-4 sm:gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-lg sm:text-2xl font-extrabold">Gestión de Pagos</h1>
         <div className="flex gap-2 flex-wrap">
           {selectedPayments.length > 0 && (
             <Button 
               variant="outline" 
               onClick={() => setBulkMode(true)}
-              className="font-bold"
+              className="font-bold text-xs sm:text-sm py-2 sm:py-2.5 h-auto"
             >
               Revisar {selectedPayments.length} seleccionado(s)
             </Button>
           )}
           <Select value={filterStatus} onValueChange={setFilterStatus}>
-            <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-full sm:w-48 text-sm"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos los estados</SelectItem>
               <SelectItem value="pago_guardado">Guardados</SelectItem>
@@ -164,37 +164,38 @@ export default function PagosAdmin() {
       </div>
 
       <Card>
-        <CardContent className="pt-6">
-          {filtered.length === 0 ? <p className="text-muted-foreground text-center py-8">No hay pagos con este filtro.</p> : (
-            <div className="overflow-x-auto">
+        <CardContent className="pt-4 sm:pt-6 px-4 sm:px-6">
+          {filtered.length === 0 ? <p className="text-muted-foreground text-center py-8 text-sm">No hay pagos con este filtro.</p> : (
+            <div className="overflow-x-auto -mx-4 sm:mx-0">
               <Table>
                 <TableHeader><TableRow>
-                  <TableHead>
-                    <input type="checkbox" checked={allChecked} onChange={toggleAll} />
+                  <TableHead className="w-12">
+                    <input type="checkbox" checked={allChecked} onChange={toggleAll} className="w-4 h-4 cursor-pointer" />
                   </TableHead>
-                  <TableHead>Fecha</TableHead><TableHead>Estudiante</TableHead><TableHead>Concepto</TableHead>
-                  <TableHead className="text-right">Monto</TableHead><TableHead>Estado</TableHead><TableHead>Acciones</TableHead>
+                  <TableHead className="text-xs sm:text-sm">Fecha</TableHead><TableHead className="text-xs sm:text-sm">Estudiante</TableHead><TableHead className="text-xs sm:text-sm">Concepto</TableHead>
+                  <TableHead className="text-right text-xs sm:text-sm">Monto</TableHead><TableHead className="text-xs sm:text-sm">Estado</TableHead><TableHead className="text-xs sm:text-sm">Acciones</TableHead>
                 </TableRow></TableHeader>
                 <TableBody>{filtered.map((p: any) => (
                   <TableRow key={p.id}>
-                    <TableCell>
+                    <TableCell className="w-12">
                       <input
                         type="checkbox"
                         checked={selectedPayments.includes(p.id)}
                         onChange={() => togglePayment(p.id)}
                         aria-label="Seleccionar pago"
+                        className="w-4 h-4 cursor-pointer"
                       />
                     </TableCell>
-                    <TableCell>{new Date(p.created_at).toLocaleDateString('es-CO')}</TableCell>
-                    <TableCell className="font-medium">{p.students?.full_name || '-'}</TableCell>
-                    <TableCell>{p.payment_concepts?.name || p.reason}</TableCell>
-                    <TableCell className="text-right font-medium">${Number(p.amount).toLocaleString('es-CO')}</TableCell>
-                    <TableCell><StatusBadge status={p.status} /></TableCell>
+                    <TableCell className="text-xs sm:text-sm">{new Date(p.created_at).toLocaleDateString('es-CO')}</TableCell>
+                    <TableCell className="font-medium text-xs sm:text-sm">{p.students?.full_name || '-'}</TableCell>
+                    <TableCell className="text-xs sm:text-sm">{p.payment_concepts?.name || p.reason}</TableCell>
+                    <TableCell className="text-right font-medium text-xs sm:text-sm">${Number(p.amount).toLocaleString('es-CO')}</TableCell>
+                    <TableCell className="text-xs sm:text-sm"><StatusBadge status={p.status} /></TableCell>
                     <TableCell>
                       <div className="flex gap-1">
-                        <Button size="sm" variant="ghost" onClick={() => viewReceipt(p.receipt_path)} title="Ver comprobante"><Eye className="h-4 w-4" /></Button>
+                        <Button size="sm" variant="ghost" onClick={() => viewReceipt(p.receipt_path)} title="Ver comprobante" className="h-8 w-8 p-0"><Eye className="h-4 w-4" /></Button>
                         {['pago_guardado', 'procesando_pago'].includes(p.status) && (
-                          <Button size="sm" variant="outline" onClick={() => { setSelected(p); setComment(''); }}>Revisar</Button>
+                          <Button size="sm" variant="outline" onClick={() => { setSelected(p); setComment(''); }} className="text-xs py-1 h-8">Revisar</Button>
                         )}
                       </div>
                     </TableCell>
@@ -207,11 +208,11 @@ export default function PagosAdmin() {
       </Card>
 
       <Dialog open={!!selected} onOpenChange={o => { if (!o) setSelected(null); }}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Revisar Pago</DialogTitle></DialogHeader>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-md">
+          <DialogHeader><DialogTitle className="text-base sm:text-lg">Revisar Pago</DialogTitle></DialogHeader>
           {selected && (
             <div className="space-y-4">
-              <div className="bg-accent rounded-lg p-4 space-y-1.5 text-sm">
+              <div className="bg-accent rounded-lg p-3 sm:p-4 space-y-1.5 text-xs sm:text-sm">
                 <p><strong>Estudiante:</strong> {selected.students?.full_name}</p>
                 <p><strong>Documento:</strong> {selected.students?.document_id}</p>
                 <p><strong>Monto:</strong> ${Number(selected.amount).toLocaleString('es-CO')}</p>
@@ -219,15 +220,15 @@ export default function PagosAdmin() {
                 <p><strong>Nota del acudiente:</strong> {selected.note || 'Sin nota'}</p>
                 <p><strong>Fecha:</strong> {new Date(selected.created_at).toLocaleString('es-CO')}</p>
               </div>
-              <Button variant="outline" className="w-full" onClick={() => viewReceipt(selected.receipt_path)}>
+              <Button variant="outline" className="w-full text-sm" onClick={() => viewReceipt(selected.receipt_path)}>
                 <Eye className="h-4 w-4 mr-2" /> Ver Comprobante
               </Button>
-              <Textarea placeholder="Comentario de revisión (opcional)" value={comment} onChange={e => setComment(e.target.value)} />
+              <Textarea placeholder="Comentario de revisión (opcional)" value={comment} onChange={e => setComment(e.target.value)} className="min-h-20 sm:min-h-24 text-sm" />
               <div className="flex gap-2">
-                <Button variant="destructive" className="flex-1 font-bold" onClick={() => handleReview(false)} disabled={actionLoading}>
+                <Button variant="destructive" className="flex-1 font-bold py-2.5 h-auto text-sm" onClick={() => handleReview(false)} disabled={actionLoading}>
                   <X className="h-4 w-4 mr-2" /> Rechazar
                 </Button>
-                <Button className="flex-1 font-bold" onClick={() => handleReview(true)} disabled={actionLoading}>
+                <Button className="flex-1 font-bold py-2.5 h-auto text-sm" onClick={() => handleReview(true)} disabled={actionLoading}>
                   <Check className="h-4 w-4 mr-2" /> Aprobar
                 </Button>
               </div>
@@ -237,12 +238,12 @@ export default function PagosAdmin() {
       </Dialog>
 
       <Dialog open={bulkMode} onOpenChange={o => { if (!o) { setBulkMode(false); setComment(''); } }}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Revisar {selectedPayments.length} Pago(s)</DialogTitle></DialogHeader>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-md">
+          <DialogHeader><DialogTitle className="text-base sm:text-lg">Revisar {selectedPayments.length} Pago(s)</DialogTitle></DialogHeader>
           {bulkMode && (
             <div className="space-y-4">
-              <div className="bg-accent rounded-lg p-4 max-h-64 overflow-y-auto">
-                <div className="text-sm space-y-2">
+              <div className="bg-accent rounded-lg p-3 sm:p-4 max-h-56 sm:max-h-64 overflow-y-auto">
+                <div className="text-xs sm:text-sm space-y-2">
                   {payments.filter(p => selectedPayments.includes(p.id)).map(p => (
                     <div key={p.id} className="border-b pb-2 last:border-b-0 last:pb-0">
                       <p className="font-medium">{p.students?.full_name}</p>
@@ -252,16 +253,16 @@ export default function PagosAdmin() {
                 </div>
               </div>
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                <p className="text-sm font-medium">
+                <p className="text-xs sm:text-sm font-medium">
                   Total a {selectedPayments.length > 1 ? 'procesar' : 'procesar'}: <strong>${payments.filter(p => selectedPayments.includes(p.id)).reduce((sum, p) => sum + Number(p.amount), 0).toLocaleString('es-CO')}</strong>
                 </p>
               </div>
-              <Textarea placeholder="Comentario de revisión (opcional)" value={comment} onChange={e => setComment(e.target.value)} />
+              <Textarea placeholder="Comentario de revisión (opcional)" value={comment} onChange={e => setComment(e.target.value)} className="min-h-20 sm:min-h-24 text-sm" />
               <div className="flex gap-2">
-                <Button variant="destructive" className="flex-1 font-bold" onClick={() => handleBulkReview(false)} disabled={actionLoading}>
+                <Button variant="destructive" className="flex-1 font-bold py-2.5 h-auto text-sm" onClick={() => handleBulkReview(false)} disabled={actionLoading}>
                   <X className="h-4 w-4 mr-2" /> Rechazar Todos
                 </Button>
-                <Button className="flex-1 font-bold" onClick={() => handleBulkReview(true)} disabled={actionLoading}>
+                <Button className="flex-1 font-bold py-2.5 h-auto text-sm" onClick={() => handleBulkReview(true)} disabled={actionLoading}>
                   <Check className="h-4 w-4 mr-2" /> Aprobar Todos
                 </Button>
               </div>

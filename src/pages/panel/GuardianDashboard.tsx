@@ -182,12 +182,12 @@ export default function GuardianDashboard() {
   };
 
   if (loading) {
-    return <div className="flex items-center justify-center p-12"><div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
+    return <div className="flex items-center justify-center min-h-screen sm:min-h-[60vh] p-4"><div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
   }
 
   // Mostrar modal de consentimiento si es necesario
   if (consentLoading) {
-    return <div className="flex items-center justify-center p-12"><div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
+    return <div className="flex items-center justify-center min-h-screen sm:min-h-[60vh] p-4"><div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
   }
 
   if (showConsentModal) {
@@ -205,19 +205,19 @@ export default function GuardianDashboard() {
   // Not activated - show waiting screen
   if (!activated) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Card className="max-w-md w-full text-center">
-          <CardContent className="py-12 space-y-4">
-            <img src={logoTamborines} alt="Tamborines" className="h-20 w-20 mx-auto rounded-2xl object-cover shadow" />
-            <Clock className="h-12 w-12 text-warning mx-auto" />
-            <h2 className="text-xl font-extrabold">Cuenta Pendiente de Activación</h2>
-            <p className="text-muted-foreground text-sm">
+      <div className="flex items-center justify-center min-h-screen sm:min-h-[60vh] p-4">
+        <Card className="w-full max-w-sm text-center">
+          <CardContent className="py-8 sm:py-12 space-y-4">
+            <img src={logoTamborines} alt="Tamborines" className="h-16 sm:h-20 w-16 sm:w-20 mx-auto rounded-2xl object-cover shadow" />
+            <Clock className="h-10 sm:h-12 w-10 sm:w-12 text-warning mx-auto" />
+            <h2 className="text-lg sm:text-xl font-extrabold">Cuenta Pendiente de Activación</h2>
+            <p className="text-muted-foreground text-xs sm:text-sm px-2">
               Tu registro fue recibido exitosamente. El administrador debe asignarte el valor de la mensualidad antes de que puedas acceder a la plataforma.
             </p>
-            <p className="text-muted-foreground text-sm font-medium">
+            <p className="text-muted-foreground text-xs sm:text-sm font-medium px-2">
               Por favor espera a que el administrador active tu cuenta.
             </p>
-            <Button variant="outline" onClick={() => loadData()} className="mt-4">
+            <Button variant="outline" onClick={() => loadData()} className="w-full mt-4 h-auto py-2.5">
               Verificar estado
             </Button>
           </CardContent>
@@ -276,26 +276,27 @@ export default function GuardianDashboard() {
   pazYSalvo = cubiertoMesActual || (balance <= 0 && totalDue > 0);
 
   return (
-    <div className="space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8">
+    <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">Mi Panel</h1>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setShowAddStudent(true)} className="font-bold">+ Agregar Alumno</Button>
-          <Link to="/panel/subir-comprobante">
-            <Button className="font-bold"><Upload className="h-4 w-4 mr-2" /> Subir Comprobante</Button>
+        <h1 className="text-xl sm:text-2xl font-extrabold">Mi Panel</h1>
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          <Button variant="outline" onClick={() => setShowAddStudent(true)} className="font-bold text-sm py-2.5 h-auto">+ Agregar Alumno</Button>
+          <Link to="/panel/subir-comprobante" className="w-full">
+            <Button className="font-bold text-sm py-2.5 h-auto w-full sm:w-auto"><Upload className="h-4 w-4 mr-2 flex-shrink-0" /> Subir Comprobante</Button>
           </Link>
         </div>
       </div>
 
       {/* Modal para agregar alumno */}
       <Dialog open={showAddStudent} onOpenChange={setShowAddStudent}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Agregar Nuevo Alumno</DialogTitle></DialogHeader>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-md">
+          <DialogHeader><DialogTitle className="text-lg sm:text-base">Agregar Nuevo Alumno</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <div>
-              <Label>Tipo de documento *</Label>
+              <Label className="text-sm sm:text-base">Tipo de documento *</Label>
               <Select value={addForm.document_type} onValueChange={v => setAddForm(f => ({ ...f, document_type: v }))}>
-                <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar tipo" /></SelectTrigger>
+                <SelectTrigger className="mt-1 text-sm"><SelectValue placeholder="Seleccionar tipo" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="RC">Registro Civil</SelectItem>
                   <SelectItem value="TI">Tarjeta de Identidad</SelectItem>
@@ -304,17 +305,17 @@ export default function GuardianDashboard() {
               </Select>
             </div>
             <div>
-              <Label>Número de documento *</Label>
-              <Input value={addForm.document_id} onChange={e => setAddForm(f => ({ ...f, document_id: e.target.value }))} className="mt-1" />
+              <Label className="text-sm sm:text-base">Número de documento *</Label>
+              <Input value={addForm.document_id} onChange={e => setAddForm(f => ({ ...f, document_id: e.target.value }))} className="mt-1 text-sm" />
             </div>
             <div>
-              <Label>Nombre completo *</Label>
-              <Input value={addForm.full_name} onChange={e => setAddForm(f => ({ ...f, full_name: e.target.value }))} className="mt-1" />
+              <Label className="text-sm sm:text-base">Nombre completo *</Label>
+              <Input value={addForm.full_name} onChange={e => setAddForm(f => ({ ...f, full_name: e.target.value }))} className="mt-1 text-sm" />
             </div>
             <div>
-              <Label>Grado</Label>
+              <Label className="text-sm sm:text-base">Grado</Label>
               <select
-                className="border rounded px-2 py-1 text-sm mt-1 w-full"
+                className="border rounded px-3 py-2.5 text-sm mt-1 w-full focus:outline-none focus:ring"
                 value={addForm.grade_id}
                 onChange={e => setAddForm(f => ({ ...f, grade_id: e.target.value }))}
               >
@@ -324,24 +325,24 @@ export default function GuardianDashboard() {
                 ))}
               </select>
             </div>
-            <Button onClick={handleAddStudent} className="w-full font-bold" disabled={addLoading}>{addLoading ? 'Agregando...' : 'Agregar Alumno'}</Button>
+            <Button onClick={handleAddStudent} className="w-full font-bold text-sm py-2.5 h-auto" disabled={addLoading}>{addLoading ? 'Agregando...' : 'Agregar Alumno'}</Button>
           </div>
         </DialogContent>
       </Dialog>
 
       {/* Selector de estudiante y botón agregar */}
-      <div className="flex flex-wrap gap-2 items-center mb-2">
+      <div className="flex flex-wrap gap-2 items-center mb-3">
         {students.map((student: any) => (
           <Button
             key={student.id}
             variant={selectedStudentId === student.id ? 'default' : 'outline'}
             onClick={() => setSelectedStudentId(student.id)}
-            className="font-bold"
+            className="font-bold text-xs sm:text-sm py-2 sm:py-2.5 h-auto"
           >
-            <GraduationCap className="h-4 w-4 mr-1" /> {student.full_name}
+            <GraduationCap className="h-4 w-4 mr-1 flex-shrink-0" /> <span className="truncate">{student.full_name}</span>
           </Button>
         ))}
-        <Button variant="outline" onClick={() => setShowAddStudent(true)} className="font-bold ml-2">+ Agregar Alumno</Button>
+        <Button variant="outline" onClick={() => setShowAddStudent(true)} className="font-bold ml-auto text-xs sm:text-sm py-2 sm:py-2.5 h-auto">+ Agregar</Button>
       </div>
 
       {/* Mostrar info del estudiante seleccionado */}
@@ -352,21 +353,23 @@ export default function GuardianDashboard() {
             if (!selectedStudentId) setSelectedStudentId(student.id);
             return (
               <Card key={student.id} className="border-l-4 border-l-primary mb-4">
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div className="flex items-center gap-3">
-                      <GraduationCap className="h-7 w-7 text-primary" />
-                      <div>
-                        <CardTitle className="text-lg">{student.full_name}</CardTitle>
-                        <p className="text-sm text-muted-foreground">Doc: {student.document_id} · Grado: {grades.find(g => g.id === student.grade_id)?.name || 'Sin asignar'}</p>
+                <CardHeader className="pb-2 px-4 sm:px-6 py-3 sm:py-4">
+                  <div className="flex items-start justify-between flex-wrap gap-2">
+                    <div className="flex items-start gap-2 sm:gap-3 min-w-0">
+                      <GraduationCap className="h-5 sm:h-7 w-5 sm:w-7 text-primary flex-shrink-0 mt-1" />
+                      <div className="min-w-0">
+                        <CardTitle className="text-base sm:text-lg truncate">{student.full_name}</CardTitle>
+                        <p className="text-xs sm:text-sm text-muted-foreground truncate">Doc: {student.document_id} · Grado: {grades.find(g => g.id === student.grade_id)?.name || 'Sin asignar'}</p>
                       </div>
                     </div>
-                    <StatusBadge status={student.enrollment_status} />
+                    <div className="flex-shrink-0">
+                      <StatusBadge status={student.enrollment_status} />
+                    </div>
                   </div>
                 </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-muted-foreground">
-                    Profesora: <strong>{student.teachers?.full_name || 'Sin asignar'}</strong> · Parentesco: <strong>{student.relationship}</strong>
+                <CardContent className="px-4 sm:px-6 py-2 sm:py-3">
+                  <p className="text-xs sm:text-sm text-muted-foreground">
+                    Profesora: <strong className="truncate">{student.teachers?.full_name || 'Sin asignar'}</strong> · Parentesco: <strong>{student.relationship}</strong>
                   </p>
                 </CardContent>
               </Card>
@@ -415,28 +418,28 @@ export default function GuardianDashboard() {
         }
         pazYSalvo = cubiertoMesActual || (balance <= 0 && totalDue > 0);
         return (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-            <Card><CardContent className="p-4 text-center">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4 mb-4">
+            <Card><CardContent className="p-3 sm:p-4 text-center">
               <p className="text-xs text-muted-foreground font-medium">Total Facturado</p>
-              <p className="text-2xl font-extrabold mt-1">${totalDue.toLocaleString('es-CO')}</p>
+              <p className="text-lg sm:text-2xl font-extrabold mt-1">${totalDue.toLocaleString('es-CO')}</p>
             </CardContent></Card>
-            <Card><CardContent className="p-4 text-center">
+            <Card><CardContent className="p-3 sm:p-4 text-center">
               <p className="text-xs text-muted-foreground font-medium">Total Pagado</p>
-              <p className="text-2xl font-extrabold text-primary mt-1">${totalPaid.toLocaleString('es-CO')}</p>
+              <p className="text-lg sm:text-2xl font-extrabold text-primary mt-1">${totalPaid.toLocaleString('es-CO')}</p>
             </CardContent></Card>
-            <Card><CardContent className="p-4 text-center">
+            <Card><CardContent className="p-3 sm:p-4 text-center">
               <p className="text-xs text-muted-foreground font-medium">Saldo Pendiente</p>
-              <p className="text-2xl font-extrabold mt-1">${Math.max(0, balance).toLocaleString('es-CO')}</p>
+              <p className="text-lg sm:text-2xl font-extrabold mt-1">${Math.max(0, balance).toLocaleString('es-CO')}</p>
             </CardContent></Card>
-            <Card><CardContent className="p-4 text-center">
+            <Card><CardContent className="p-3 sm:p-4 text-center">
               <p className="text-xs text-muted-foreground font-medium">Estado</p>
-              <div className="flex items-center justify-center gap-1.5 mt-2">
+              <div className="flex items-center justify-center gap-1 sm:gap-1.5 mt-2 min-h-[2rem]">
                 {pazYSalvo ? (
-                  <><CheckCircle className="h-5 w-5 text-primary" /><span className="font-extrabold text-primary text-sm">Paz y Salvo</span></>
+                  <><CheckCircle className="h-4 sm:h-5 w-4 sm:w-5 text-primary flex-shrink-0" /><span className="font-extrabold text-primary text-xs sm:text-sm">Paz y Salvo</span></>
                 ) : totalDue === 0 ? (
-                  <span className="font-bold text-muted-foreground text-sm">Sin cargos</span>
+                  <span className="font-bold text-muted-foreground text-xs sm:text-sm">Sin cargos</span>
                 ) : (
-                  <><AlertCircle className="h-5 w-5 text-destructive" /><span className="font-extrabold text-destructive text-sm">Con Deuda</span></>
+                  <><AlertCircle className="h-4 sm:h-5 w-4 sm:w-5 text-destructive flex-shrink-0" /><span className="font-extrabold text-destructive text-xs sm:text-sm">Con Deuda</span></>
                 )}
               </div>
             </CardContent></Card>
@@ -450,13 +453,13 @@ export default function GuardianDashboard() {
         const studentCharges = sortedCharges.filter(c => c.student_id === student.id);
         return (
           <Card>
-            <CardHeader><CardTitle>Mis Conceptos Asignados</CardTitle></CardHeader>
-            <CardContent>
+            <CardHeader><CardTitle className="text-lg sm:text-base">Mis Conceptos Asignados</CardTitle></CardHeader>
+            <CardContent className="px-4 sm:px-6">
               {studentCharges.length === 0 ? (
-                <p className="text-muted-foreground text-center py-6">No hay conceptos asignados aún.</p>
+                <p className="text-muted-foreground text-center py-6 text-sm">No hay conceptos asignados aún.</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <Table>
+                <div className="overflow-x-auto -mx-4 sm:mx-0">
+                  <Table className="text-sm">
                     <TableHeader>
                       <TableRow>
                         <TableHead>Concepto</TableHead>
@@ -491,13 +494,13 @@ export default function GuardianDashboard() {
         const studentPayments = payments.filter(p => p.student_id === student.id);
         return (
           <Card>
-            <CardHeader><CardTitle>Historial de Pagos Enviados</CardTitle></CardHeader>
-            <CardContent>
+            <CardHeader><CardTitle className="text-lg sm:text-base">Historial de Pagos Enviados</CardTitle></CardHeader>
+            <CardContent className="px-4 sm:px-6">
               {studentPayments.length === 0 ? (
-                <p className="text-muted-foreground text-center py-6">No has enviado comprobantes de pago aún.</p>
+                <p className="text-muted-foreground text-center py-6 text-sm">No has enviado comprobantes de pago aún.</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <Table>
+                <div className="overflow-x-auto -mx-4 sm:mx-0">
+                  <Table className="text-sm">
                     <TableHeader>
                       <TableRow>
                         <TableHead>Fecha</TableHead>
@@ -523,6 +526,7 @@ export default function GuardianDashboard() {
           </Card>
         );
       })()}
+    </div>
     </div>
   );
 }
