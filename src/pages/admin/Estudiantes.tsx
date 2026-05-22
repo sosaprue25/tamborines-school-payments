@@ -39,7 +39,12 @@ export default function Estudiantes() {
   });
   const { grades, loading: gradesLoading } = useGrades();
   const [pagosAprobados, setPagosAprobados] = useState<number | null>(null);
-
+const [showGuardianDialog, setShowGuardianDialog] = useState(false);
+const [guardianStudent, setGuardianStudent] = useState<any>(null);
+const [guardianSearch, setGuardianSearch] = useState('');
+const [guardianResults, setGuardianResults] = useState<any[]>([]);
+const [guardianSearching, setGuardianSearching] = useState(false);
+const [guardianRelationship, setGuardianRelationship] = useState('');
   // Estado financiero global para la tabla
   const [finanzas, setFinanzas] = useState<Record<string, {
     estado: 'paz' | 'deuda' | 'sin-cargos' | null;
@@ -144,6 +149,54 @@ export default function Estudiantes() {
     setFeeForm({ concept_id: '', amount: '' });
     setShowFeeDialog(true);
   };
+  const openGuardianDialog = (student: any) => {
+  setGuardianStudent(student);
+  setGuardianSearch('');
+  setGuardianResults([]);
+  setGuardianRelationship('');
+  setShowGuardianDialog(true);
+};
+
+const searchGuardians = async (q: string) => {
+  setGuardianSearch(q);
+  if (q.length < 2) { setGuardianResults([]); return; }
+  setGuardianSearching(true);
+  const { data } = await supabase
+    .from('profiles')
+    .select('id, full_name, document_id, email')
+    .or(`full_name.ilike.%${q}%,document_id.ilike.%${q}%`)
+    .limit(10);
+  setGuardianResults(data || []);
+  setGuardianSearching(false);
+};
+
+const linkGuardian = async (profile: any) => {
+  if (!guardianRelationship) { toast.error('Selecciona el parentesco'); return; }
+
+  // Verificar si ya está vinculado
+  const { data: existing } = await supabase
+    .from('student_guardians')
+    .select('id')
+    .eq('student_id', guardianStudent.id)
+    .eq('user_id', profile.id)
+    .maybeSingle();
+
+  if (existing) { toast.error('Este acudiente ya está vinculado'); return; }
+
+  const { error } = await supabase.from('student_guardians').insert({
+    student_id: guardianStudent.id,
+    user_id: profile.id,
+    relationship: guardianRelationship,
+  });
+
+  if (error) { toast.error(error.message); return; }
+
+  toast.success(`${profile.full_name} vinculado como acudiente`);
+  setShowGuardianDialog(false);
+
+  // Refrescar detalle si está abierto
+  if (detailStudent?.id === guardianStudent.id) openDetail(guardianStudent);
+};
 
   const assignFee = async () => {
     if (!feeStudent || !feeForm.concept_id || !feeForm.amount) {
@@ -537,18 +590,28 @@ export default function Estudiantes() {
                   <User className="h-4 w-4" /> Acudiente(s)
                 </h3>
                 {guardianInfo.length === 0 ? (
-                  <p className="text-muted-foreground text-sm">Sin acudiente vinculado.</p>
-                ) : (
-                  guardianInfo.map((g: any, i: number) => (
-                    <div key={i} className="bg-muted rounded-lg p-4 space-y-1 text-sm mb-2">
-                      <p>Nombre: <strong>{g.profiles?.full_name || '-'}</strong></p>
-                      <p>Cédula: <strong>{g.profiles?.document_id || '-'}</strong></p>
-                      <p>Correo: <strong>{g.profiles?.email || '-'}</strong></p>
-                      <p>Teléfono: <strong>{g.profiles?.phone || '-'}</strong></p>
-                      <p>Parentesco: <strong>{g.relationship || '-'}</strong></p>
-                    </div>
-                  ))
-                )}
+  <div className="bg-muted rounded-lg p-4 text-center space-y-2">
+    <p className="text-muted-foreground text-sm">Sin acudiente vinculado.</p>
+    <Button size="sm" variant="outline" onClick={() => openGuardianDialog(detailStudent)}>
+      <User className="h-4 w-4 mr-1" /> Vincular Acudiente
+    </Button>
+  </div>
+) : (
+  <>
+    {guardianInfo.map((g: any, i: number) => (
+      <div key={i} className="bg-muted rounded-lg p-4 space-y-1 text-sm mb-2">
+        <p>Nombre: <strong>{g.profiles?.full_name || '-'}</strong></p>
+        <p>Cédula: <strong>{g.profiles?.document_id || '-'}</strong></p>
+        <p>Correo: <strong>{g.profiles?.email || '-'}</strong></p>
+        <p>Teléfono: <strong>{g.profiles?.phone || '-'}</strong></p>
+        <p>Parentesco: <strong>{g.relationship || '-'}</strong></p>
+      </div>
+    ))}
+    <Button size="sm" variant="outline" onClick={() => openGuardianDialog(detailStudent)} className="mt-1">
+      <Plus className="h-4 w-4 mr-1" /> Agregar otro acudiente
+    </Button>
+  </>
+)}
               </div>
 
               <Separator />
@@ -686,7 +749,92 @@ export default function Estudiantes() {
             </div>
           )}
         </DialogContent>
+        
       </Dialog>
+
+      {/* ── Link Guardian Dialog ─────────────────────────────── */}
+<Dialog open={showGuardianDialog} onOpenChange={setShowGuardianDialog}>
+  <DialogContent>
+    <DialogHeader>
+      <DialogTitle>Vincular Acudiente a {guardianStudent?.full_name}</DialogTitle>
+    </DialogHeader>
+    <div className="space-y-4">
+
+      <div>
+        <Label>Buscar por nombre o cédula</Label>
+        <div className="relative mt-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            className="pl-9"
+            placeholder="Ej: María López o 1234567..."
+            value={guardianSearch}
+            onChange={e => searchGuardians(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {guardianSearching && (
+        <p className="text-sm text-muted-foreground text-center">Buscando...</p>
+      )}
+
+      {guardianResults.length > 0 && (
+        <div className="border rounded-lg divide-y max-h-52 overflow-y-auto">
+          {guardianResults.map(p => (
+            <div
+              key={p.id}
+              className="flex items-center justify-between px-3 py-2.5 hover:bg-muted/50 cursor-pointer"
+              onClick={() => {
+                setGuardianSearch(p.full_name);
+                setGuardianResults([]);
+                // Guardar selección temporalmente en el search
+                setGuardianResults([p]);
+              }}
+            >
+              <div>
+                <p className="text-sm font-medium">{p.full_name}</p>
+                <p className="text-xs text-muted-foreground">{p.document_id} · {p.email}</p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!guardianRelationship}
+                onClick={e => { e.stopPropagation(); linkGuardian(p); }}
+              >
+                Vincular
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {guardianSearch.length >= 2 && !guardianSearching && guardianResults.length === 0 && (
+        <p className="text-sm text-muted-foreground text-center py-2">
+          No se encontraron usuarios con ese nombre o cédula.
+        </p>
+      )}
+
+      <div>
+        <Label>Parentesco *</Label>
+        <Select value={guardianRelationship} onValueChange={setGuardianRelationship}>
+          <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar parentesco" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="padre">Padre</SelectItem>
+            <SelectItem value="madre">Madre</SelectItem>
+            <SelectItem value="abuelo">Abuelo/a</SelectItem>
+            <SelectItem value="tio">Tío/a</SelectItem>
+            <SelectItem value="hermano">Hermano/a</SelectItem>
+            <SelectItem value="acudiente">Acudiente</SelectItem>
+            <SelectItem value="otro">Otro</SelectItem>
+          </SelectContent>
+        </Select>
+        {!guardianRelationship && guardianResults.length > 0 && (
+          <p className="text-xs text-amber-600 mt-1">Selecciona el parentesco antes de vincular.</p>
+        )}
+      </div>
+
+    </div>
+  </DialogContent>
+</Dialog>
 
       {/* ── Assign Fee Dialog ────────────────────────────────── */}
       <Dialog open={showFeeDialog} onOpenChange={setShowFeeDialog}>
