@@ -152,7 +152,7 @@ function MultiSelectConcepto({ concepts, selected, onChange, error }: MultiSelec
 
 export default function SubirComprobante() {
   const { user } = useAuth();
-  const { isSuperAdmin } = useRoles();
+  const { isSuperAdmin, roles } = useRoles();
   const navigate = useNavigate();
   const [students, setStudents] = useState<Student[]>([]);
   const [concepts, setConcepts] = useState<PaymentConcept[]>([]);
@@ -284,18 +284,29 @@ export default function SubirComprobante() {
     }
   };
 
-  const loadStudents = async () => {
-    try {
+const loadStudents = async () => {
+  try {
+    // Super admins y admins ven todos los estudiantes
+    if (isSuperAdmin || roles.includes('admin')) {
+      const { data } = await supabase
+        .from('students')
+        .select('id, full_name, document_id')
+        .order('full_name');
+      
+      setStudents(data || []);
+    } else {
+      // Acudientes solo ven sus estudiantes vinculados
       const { data } = await supabase
         .from('student_guardians')
         .select('students(id, full_name, document_id)')
         .eq('user_id', user!.id);
       
       setStudents(data?.map((d: any) => d.students).filter(Boolean) || []);
-    } catch (error) {
-      console.error('Error loading students:', error);
     }
-  };
+  } catch (error) {
+    console.error('Error loading students:', error);
+  }
+};
 
   const loadConcepts = async () => {
     try {
