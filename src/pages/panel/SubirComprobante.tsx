@@ -385,8 +385,8 @@ const loadStudents = async () => {
       toast.error('Selecciona un comprobante');
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
-      toast.error('El archivo no puede superar 8MB');
+if (file.size > 50 * 1024 * 1024) {
+      toast.error('El archivo no puede superar 50MB');
       return;
     }
     const allowed = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'];
@@ -643,7 +643,7 @@ const loadStudents = async () => {
 
               {/* Comprobante */}
               <div>
-                <Label className="text-sm sm:text-base">Comprobante (PDF, JPG, PNG - máx 8MB) *</Label>
+                <Label className="text-sm sm:text-base">Comprobante (PDF, JPG, PNG - máx 50MB) *</Label>
                 <Input 
                   type="file" 
                   accept=".pdf,.jpg,.jpeg,.png" 
