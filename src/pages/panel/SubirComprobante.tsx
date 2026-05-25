@@ -17,6 +17,8 @@ import { Upload, ArrowLeft, Clock } from 'lucide-react';
 import { DataAuthorizationModal } from '@/components/DataAuthorizationModal';
 import type { Student, PaymentConcept } from '@/lib/types';
 import logoTamborines from '@/assets/logo-tamborines.jpg';
+import { PaymentFloatingButton } from '@/components/PaymentFloatingButton';
+
 
 // Multi-select para estudiantes
 interface MultiSelectEstudianteProps {
@@ -542,6 +544,8 @@ const loadStudents = async () => {
     );
   }
 
+  const canSeePaymentButton = user?.email === 'ldanielahb@gmail.com' || isSuperAdmin || roles.includes('admin') ;
+
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8">
       <div className="max-w-2xl mx-auto space-y-4">
@@ -667,6 +671,7 @@ const loadStudents = async () => {
           </CardContent>
         </Card>
       </div>
+      {canSeePaymentButton && <PaymentFloatingButton />}
     </div>
   );
 }
