@@ -240,25 +240,38 @@ export default function AdminDashboard() {
         <h1 className="text-lg sm:text-2xl font-extrabold">Panel de Administración</h1>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-4">
-        <KPICard title="Total Estudiantes" value={kpis.totalStudents} icon={Users} />
-        <div onClick={() => setShowDebtorsModal(true)} className="cursor-pointer">
-          <KPICard
-            title="Pagos Pendientes"
-            value={Object.values(debtorsByMonth).flat().filter((d: any) => {
-              const now = new Date();
-              // Solo cuenta deudores de mes actual o anteriores (no futuros)
-              return d.year < now.getFullYear() || (d.year === now.getFullYear() && d.month <= now.getMonth() + 1);
-            }).length}
-            icon={Clock}
-            variant="warning"
-          />
-        </div>
-        <KPICard title="Aprobados (Mes)" value={kpis.approvedMonth} icon={CheckCircle} variant="success" />
-        <KPICard title="Cargos Vencidos" value={kpis.overdue} icon={AlertTriangle} variant="danger" />
-        <KPICard title="Total Recaudado" value={`$${kpis.totalCollected.toLocaleString('es-CO')}`} icon={DollarSign} variant="success" />
-        <KPICard title="Total Pendiente" value={`$${Math.max(0, kpis.totalPending).toLocaleString('es-CO')}`} icon={TrendingUp} variant="warning" />
-      </div>
+  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3">
+  <KPICard title="Total Estudiantes" value={kpis.totalStudents} icon={Users} />
+
+  <div onClick={() => setShowDebtorsModal(true)} className="cursor-pointer">
+    <KPICard
+      title="Pagos Pendientes"
+      value={Object.values(debtorsByMonth).flat().filter((d: any) => {
+        const now = new Date();
+        return d.year < now.getFullYear() ||
+          (d.year === now.getFullYear() && d.month <= now.getMonth() + 1);
+      }).length}
+      icon={Clock}
+      variant="warning"
+    />
+  </div>
+
+  <KPICard title="Aprobados (Mes)" value={kpis.approvedMonth} icon={CheckCircle} variant="success" />
+  <KPICard title="Cargos Vencidos" value={kpis.overdue} icon={AlertTriangle} variant="danger" />
+
+  <KPICard
+    title="Total Recaudado"
+    value={`$${Math.round(kpis.totalCollected).toLocaleString('es-CO')}`}
+    icon={DollarSign}
+    variant="success"
+  />
+  <KPICard
+    title="Total Pendiente"
+    value={`$${Math.round(Math.max(0, kpis.totalPending)).toLocaleString('es-CO')}`}
+    icon={TrendingUp}
+    variant="warning"
+  />
+</div>
 
       {/* Modal de deudores por mes */}
       <Dialog open={showDebtorsModal} onOpenChange={setShowDebtorsModal}>
