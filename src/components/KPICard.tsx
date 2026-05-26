@@ -1,4 +1,3 @@
-import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import type { LucideIcon } from 'lucide-react';
 
@@ -8,28 +7,64 @@ interface KPICardProps {
   icon: LucideIcon;
   description?: string;
   variant?: 'default' | 'success' | 'warning' | 'danger';
+  onClick?: () => void;
 }
 
-const iconVariants = {
-  default: 'text-primary',
-  success: 'text-primary',
-  warning: 'text-warning',
-  danger: 'text-destructive',
+const variants = {
+  default: {
+    bar: 'bg-violet-500',
+    icon: 'text-violet-500',
+    badge: 'bg-violet-50 text-violet-800 dark:bg-violet-950 dark:text-violet-200',
+  },
+  success: {
+    bar: 'bg-emerald-500',
+    icon: 'text-emerald-600',
+    badge: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200',
+  },
+  warning: {
+    bar: 'bg-amber-400',
+    icon: 'text-amber-600',
+    badge: 'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200',
+  },
+  danger: {
+    bar: 'bg-red-500',
+    icon: 'text-red-500',
+    badge: 'bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200',
+  },
 };
 
-export function KPICard({ title, value, icon: Icon, description, variant = 'default' }: KPICardProps) {
+export function KPICard({ title, value, icon: Icon, description, variant = 'default', onClick }: KPICardProps) {
+  const v = variants[variant];
+  const isMoney = typeof value === 'string' && value.startsWith('$');
+
   return (
-    <Card>
-      <CardContent className="p-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm text-muted-foreground">{title}</p>
-            <p className="text-3xl font-extrabold mt-1">{value}</p>
-            {description && <p className="text-xs text-muted-foreground mt-1">{description}</p>}
-          </div>
-          <Icon className={cn('h-10 w-10 opacity-80', iconVariants[variant])} />
-        </div>
-      </CardContent>
-    </Card>
+    <div
+      onClick={onClick}
+      className={cn(
+        'relative flex flex-col gap-2.5 rounded-xl border border-border/40 bg-card p-3.5 overflow-hidden',
+        onClick && 'cursor-pointer hover:border-border/80 transition-colors'
+      )}
+    >
+      {/* barra de color superior */}
+      <div className={cn('absolute inset-x-0 top-0 h-[3px] rounded-t-xl', v.bar)} />
+
+      <div className="flex items-start justify-between gap-2 pt-0.5">
+        <p className="text-[11px] leading-tight text-muted-foreground">{title}</p>
+        <Icon className={cn('h-4 w-4 flex-shrink-0 mt-0.5', v.icon)} />
+      </div>
+
+      <p className={cn(
+        'font-medium leading-none tracking-tight truncate',
+        isMoney ? 'text-[clamp(12px,1.5vw,17px)]' : 'text-[clamp(16px,2vw,22px)]'
+      )}>
+        {value}
+      </p>
+
+      {description && (
+        <span className={cn('inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[10px]', v.badge)}>
+          {description}
+        </span>
+      )}
+    </div>
   );
 }

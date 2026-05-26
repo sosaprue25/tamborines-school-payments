@@ -240,10 +240,14 @@ export default function AdminDashboard() {
         <h1 className="text-lg sm:text-2xl font-extrabold">Panel de Administración</h1>
       </div>
 
-  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3">
-  <KPICard title="Total Estudiantes" value={kpis.totalStudents} icon={Users} />
-
-  <div onClick={() => setShowDebtorsModal(true)} className="cursor-pointer">
+  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+  <KPICard
+    title="Total Estudiantes"
+    value={kpis.totalStudents}
+    icon={Users}
+    description="activos"
+  />
+  <div onClick={() => setShowDebtorsModal(true)}>
     <KPICard
       title="Pagos Pendientes"
       value={Object.values(debtorsByMonth).flat().filter((d: any) => {
@@ -253,23 +257,37 @@ export default function AdminDashboard() {
       }).length}
       icon={Clock}
       variant="warning"
+      description="ver lista →"
+      onClick={() => setShowDebtorsModal(true)}
     />
   </div>
-
-  <KPICard title="Aprobados (Mes)" value={kpis.approvedMonth} icon={CheckCircle} variant="success" />
-  <KPICard title="Cargos Vencidos" value={kpis.overdue} icon={AlertTriangle} variant="danger" />
-
+  <KPICard
+    title="Aprobados (Mes)"
+    value={kpis.approvedMonth}
+    icon={CheckCircle}
+    variant="success"
+    description="este mes"
+  />
+  <KPICard
+    title="Cargos Vencidos"
+    value={kpis.overdue}
+    icon={AlertTriangle}
+    variant="danger"
+    description={kpis.overdue === 0 ? 'al día ✓' : 'requiere atención'}
+  />
   <KPICard
     title="Total Recaudado"
     value={`$${Math.round(kpis.totalCollected).toLocaleString('es-CO')}`}
     icon={DollarSign}
     variant="success"
+    description="recaudado"
   />
   <KPICard
     title="Total Pendiente"
     value={`$${Math.round(Math.max(0, kpis.totalPending)).toLocaleString('es-CO')}`}
     icon={TrendingUp}
     variant="warning"
+    description="por cobrar"
   />
 </div>
 
