@@ -671,7 +671,7 @@ if (file.size > 50 * 1024 * 1024) {
           </CardContent>
         </Card>
       </div>
-      {canSeePaymentButton && <PaymentFloatingButton />}
+       <PaymentFloatingButton />
     </div>
   );
 }
