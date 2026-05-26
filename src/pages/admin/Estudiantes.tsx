@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/components/ui/separator';
 import { StatusBadge } from '@/components/StatusBadge';
 import { toast } from 'sonner';
-import { Plus, Pencil, Search, Eye, DollarSign, User, GraduationCap } from 'lucide-react';
+import { Plus, Pencil, Search, Eye, DollarSign, User, GraduationCap, Trash2, UserX, AlertTriangle } from 'lucide-react';
 import type { Teacher } from '@/lib/types';
 
 export default function Estudiantes() {
@@ -45,6 +45,9 @@ const [guardianSearch, setGuardianSearch] = useState('');
 const [guardianResults, setGuardianResults] = useState<any[]>([]);
 const [guardianSearching, setGuardianSearching] = useState(false);
 const [guardianRelationship, setGuardianRelationship] = useState('');
+const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+const [deletingStudent, setDeletingStudent] = useState<any>(null);
+const [deleteLoading, setDeleteLoading] = useState(false);
   // Estado financiero global para la tabla
   const [finanzas, setFinanzas] = useState<Record<string, {
     estado: 'paz' | 'deuda' | 'sin-cargos' | null;
@@ -73,6 +76,55 @@ const [guardianRelationship, setGuardianRelationship] = useState('');
   const loadConcepts = async () => {
     const { data } = await supabase.from('payment_concepts').select('*').eq('active', true).order('name');
     setConcepts(data || []);
+  };
+
+  const handleRetireStudent = async (student: any) => {
+    const confirmRetire = window.confirm(
+      `¿Seguro que deseas retirar a ${student.full_name}? No se eliminará su historial financiero.`
+    );
+
+    if (!confirmRetire) return;
+
+    const { error } = await supabase
+      .from('students')
+      .update({ enrollment_status: 'retirado' })
+      .eq('id', student.id);
+
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+
+    toast.success('Estudiante retirado correctamente');
+    load();
+  };
+
+  const openDeleteStudentDialog = (student: any) => {
+    setDeletingStudent(student);
+    setShowDeleteDialog(true);
+  };
+
+  const handleDeleteStudentFull = async () => {
+    if (!deletingStudent) return;
+
+    setDeleteLoading(true);
+
+    try {
+      const { error } = await supabase.rpc('admin_delete_student_full', {
+        p_student_id: deletingStudent.id,
+      });
+
+      if (error) throw error;
+
+      toast.success('Estudiante eliminado definitivamente');
+      setShowDeleteDialog(false);
+      setDeletingStudent(null);
+      load();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setDeleteLoading(false);
+    }
   };
 
   const save = async () => {
@@ -255,18 +307,35 @@ const linkGuardian = async (profile: any) => {
     if (detailStudent?.id === feeStudent.id) openDetail(feeStudent);
   };
 
-  const filtered = items.filter(i =>
-    i.full_name.toLowerCase().includes(search.toLowerCase()) ||
-    i.document_id.includes(search)
-  );
+  const normalizedSearch = search.trim().toLowerCase();
+
+  const filtered = items.filter(i => {
+    const matchesSearch =
+      i.full_name?.toLowerCase().includes(normalizedSearch) ||
+      i.document_id?.toLowerCase().includes(normalizedSearch);
+
+    if (!normalizedSearch) {
+      return i.enrollment_status !== 'retirado';
+    }
+
+    return matchesSearch;
+  });
 
   useEffect(() => {
     let ignore = false;
     async function fetchAllFinanzas() {
       const results: typeof finanzas = {};
 
+      const normalizedSearch = search.trim().toLowerCase();
+
       for (const s of items) {
-        if (!(s.full_name.toLowerCase().includes(search.toLowerCase()) || s.document_id.includes(search))) continue;
+        const matchesSearch =
+          s.full_name?.toLowerCase().includes(normalizedSearch) ||
+          s.document_id?.toLowerCase().includes(normalizedSearch);
+
+        if (!normalizedSearch && s.enrollment_status === 'retirado') continue;
+
+        if (normalizedSearch && !matchesSearch) continue;
 
         const { data: charges } = await supabase
           .from('student_charges')
@@ -444,7 +513,14 @@ const linkGuardian = async (profile: any) => {
                     <TableRow key={s.id}>
                       <TableCell className="text-xs font-mono">{s.document_type || 'RC'}</TableCell>
                       <TableCell>{s.document_id}</TableCell>
-                      <TableCell className="font-medium">{s.full_name}</TableCell>
+                    <TableCell className="font-medium">
+                      <div className="flex flex-col">
+                        <span>{s.full_name}</span>
+                        {s.enrollment_status === 'retirado' && (
+                          <span className="text-xs text-destructive font-bold">Retirado</span>
+                        )}
+                      </div>
+                    </TableCell>
                       <TableCell>{s.grades?.name || '-'}</TableCell>
                       <TableCell className="text-sm">{fin.guardianName}</TableCell>
                       <TableCell className="text-right">${fin.totales.facturado.toLocaleString('es-CO')}</TableCell>
@@ -476,6 +552,12 @@ const linkGuardian = async (profile: any) => {
                           </Button>
                           <Button size="sm" variant="outline" onClick={() => openFeeDialog(s)} title="Asignar mensualidad" className="text-xs gap-1">
                             <DollarSign className="h-3.5 w-3.5" /> Asignar
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => handleRetireStudent(s)} title="Retirar estudiante" className="bg-amber-50 border-amber-200 hover:bg-amber-100">
+                            <UserX className="h-4 w-4" />
+                          </Button>
+                          <Button size="sm" variant="destructive" onClick={() => openDeleteStudentDialog(s)} title="Eliminar definitivamente">
+                            <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
                       </TableCell>
@@ -835,6 +917,61 @@ const linkGuardian = async (profile: any) => {
     </div>
   </DialogContent>
 </Dialog>
+
+      {/* ── Delete Student Dialog ──────────────────────────────── */}
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              Eliminar estudiante definitivamente
+            </DialogTitle>
+          </DialogHeader>
+
+          {deletingStudent && (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm space-y-2">
+                <p>
+                  Vas a eliminar definitivamente a:
+                </p>
+                <p>
+                  <strong>Nombre:</strong> {deletingStudent.full_name}
+                </p>
+                <p>
+                  <strong>Documento:</strong> {deletingStudent.document_id}
+                </p>
+                <p className="font-bold text-destructive">
+                  Esta acción no se puede deshacer.
+                </p>
+                <p className="text-muted-foreground">
+                  Se eliminarán pagos, cargos, vínculos con acudientes, matrículas e historial relacionado.
+                </p>
+              </div>
+
+              <div className="flex gap-2 justify-end">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setShowDeleteDialog(false);
+                    setDeletingStudent(null);
+                  }}
+                  disabled={deleteLoading}
+                >
+                  Cancelar
+                </Button>
+
+                <Button
+                  variant="destructive"
+                  onClick={handleDeleteStudentFull}
+                  disabled={deleteLoading}
+                >
+                  {deleteLoading ? 'Eliminando...' : 'Sí, eliminar definitivamente'}
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* ── Assign Fee Dialog ────────────────────────────────── */}
       <Dialog open={showFeeDialog} onOpenChange={setShowFeeDialog}>
