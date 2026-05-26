@@ -20,6 +20,7 @@ import { Upload, GraduationCap, CheckCircle, AlertCircle, Clock } from 'lucide-r
 import { DataAuthorizationModal } from '@/components/DataAuthorizationModal';
 import type { StudentCharge, Payment } from '@/lib/types';
 import logoTamborines from '@/assets/logo-tamborines.jpg';
+import { PaymentFloatingButton } from '@/components/PaymentFloatingButton';
 
 export default function GuardianDashboard() {
   const { toast } = useToast();
@@ -527,6 +528,7 @@ export default function GuardianDashboard() {
         );
       })()}
     </div>
+           <PaymentFloatingButton />
     </div>
   );
 }
