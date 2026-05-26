@@ -17,7 +17,13 @@ export default function PagosAdmin() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<any>(null);
   const [comment, setComment] = useState('');
+  const [editingPayment, setEditingPayment] = useState<any>(null);
+  const [newAmount, setNewAmount] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
+  const [filterStartDate, setFilterStartDate] = useState('');
+  const [filterEndDate, setFilterEndDate] = useState('');
+  const [filterName, setFilterName] = useState('');
+  const [filterDocId, setFilterDocId] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
   const [selectedPayments, setSelectedPayments] = useState<string[]>([]);
   const [bulkMode, setBulkMode] = useState(false);
@@ -115,13 +121,108 @@ export default function PagosAdmin() {
     finally { setActionLoading(false); }
   };
 
+  const handleUpdatePaymentAmount = async () => {
+    if (!editingPayment || !user) return;
+
+    const amount = Number(newAmount);
+
+    if (!amount || amount <= 0) {
+      toast.error('Ingresa un monto válido');
+      return;
+    }
+
+    setActionLoading(true);
+
+    try {
+      const { error } = await supabase.rpc('admin_update_payment_amount', {
+        p_payment_id: editingPayment.id,
+        p_new_amount: amount,
+        p_admin_id: user.id,
+        p_comment: comment || 'Monto actualizado desde panel administrativo',
+      });
+
+      if (error) throw error;
+
+      toast.success('Pago actualizado correctamente');
+      setEditingPayment(null);
+      setNewAmount('');
+      setComment('');
+      load();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleDeletePayment = async () => {
+    if (!editingPayment || !user) return;
+
+    const confirmDelete = window.confirm(
+      '¿Seguro que deseas eliminar este pago? Esta acción recalculará el saldo del estudiante.'
+    );
+
+    if (!confirmDelete) return;
+
+    setActionLoading(true);
+
+    try {
+      const { error } = await supabase.rpc('admin_delete_payment', {
+        p_payment_id: editingPayment.id,
+        p_admin_id: user.id,
+        p_comment: comment || 'Pago eliminado desde panel administrativo',
+      });
+
+      if (error) throw error;
+
+      toast.success('Pago eliminado y saldo recalculado');
+      setEditingPayment(null);
+      setNewAmount('');
+      setComment('');
+      load();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const viewReceipt = async (path: string) => {
     const { data } = await supabase.storage.from('payment-receipts').createSignedUrl(path, 300);
     if (data?.signedUrl) window.open(data.signedUrl, '_blank');
     else toast.error('No se pudo obtener el comprobante');
   };
 
-  const filtered = filterStatus === 'all' ? payments : payments.filter((p: any) => p.status === filterStatus);
+  const filtered = payments.filter((p: any) => {
+    // Filtro de estado
+    if (filterStatus !== 'all' && p.status !== filterStatus) return false;
+    
+    // Filtro de fecha inicio
+    if (filterStartDate) {
+      const paymentDate = new Date(p.created_at).setHours(0, 0, 0, 0);
+      const startDate = new Date(filterStartDate).setHours(0, 0, 0, 0);
+      if (paymentDate < startDate) return false;
+    }
+    
+    // Filtro de fecha fin
+    if (filterEndDate) {
+      const paymentDate = new Date(p.created_at).setHours(0, 0, 0, 0);
+      const endDate = new Date(filterEndDate).setHours(0, 0, 0, 0);
+      if (paymentDate > endDate) return false;
+    }
+    
+    // Filtro de nombre
+    if (filterName && !p.students?.full_name?.toLowerCase().includes(filterName.toLowerCase())) {
+      return false;
+    }
+    
+    // Filtro de identificación
+    if (filterDocId && !p.students?.document_id?.toLowerCase().includes(filterDocId.toLowerCase())) {
+      return false;
+    }
+    
+    return true;
+  });
 
   // Selección múltiple
   const togglePayment = (id: string) => {
@@ -138,20 +239,23 @@ export default function PagosAdmin() {
 
   return (
     <div className="space-y-4 sm:space-y-6 w-full px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-      <div className="flex flex-col gap-4 sm:gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-lg sm:text-2xl font-extrabold">Gestión de Pagos</h1>
-        <div className="flex gap-2 flex-wrap">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 sm:gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h1 className="text-lg sm:text-2xl font-extrabold">Gestión de Pagos</h1>
           {selectedPayments.length > 0 && (
             <Button 
               variant="outline" 
               onClick={() => setBulkMode(true)}
-              className="font-bold text-xs sm:text-sm py-2 sm:py-2.5 h-auto"
+              className="font-bold text-xs sm:text-sm py-2 sm:py-2.5 h-auto w-fit"
             >
               Revisar {selectedPayments.length} seleccionado(s)
             </Button>
           )}
+        </div>
+        
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <Select value={filterStatus} onValueChange={setFilterStatus}>
-            <SelectTrigger className="w-full sm:w-48 text-sm"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="text-sm"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos los estados</SelectItem>
               <SelectItem value="pago_guardado">Guardados</SelectItem>
@@ -160,6 +264,38 @@ export default function PagosAdmin() {
               <SelectItem value="rechazado">Rechazados</SelectItem>
             </SelectContent>
           </Select>
+          
+          <input
+            type="date"
+            value={filterStartDate}
+            onChange={e => setFilterStartDate(e.target.value)}
+            className="border rounded-md px-3 py-2 text-sm bg-background"
+            title="Fecha de inicio"
+          />
+          
+          <input
+            type="date"
+            value={filterEndDate}
+            onChange={e => setFilterEndDate(e.target.value)}
+            className="border rounded-md px-3 py-2 text-sm bg-background"
+            title="Fecha de fin"
+          />
+          
+          <input
+            type="text"
+            value={filterName}
+            onChange={e => setFilterName(e.target.value)}
+            className="border rounded-md px-3 py-2 text-sm bg-background"
+            placeholder="Buscar por nombre..."
+          />
+          
+          <input
+            type="text"
+            value={filterDocId}
+            onChange={e => setFilterDocId(e.target.value)}
+            className="border rounded-md px-3 py-2 text-sm bg-background"
+            placeholder="Buscar por identificación..."
+          />
         </div>
       </div>
 
@@ -194,6 +330,18 @@ export default function PagosAdmin() {
                     <TableCell>
                       <div className="flex gap-1">
                         <Button size="sm" variant="ghost" onClick={() => viewReceipt(p.receipt_path)} title="Ver comprobante" className="h-8 w-8 p-0"><Eye className="h-4 w-4" /></Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setEditingPayment(p);
+                            setNewAmount(String(p.amount));
+                            setComment('');
+                          }}
+                          className="text-xs py-1 h-8"
+                        >
+                          Editar
+                        </Button>
                         {['pago_guardado', 'procesando_pago'].includes(p.status) && (
                           <Button size="sm" variant="outline" onClick={() => { setSelected(p); setComment(''); }} className="text-xs py-1 h-8">Revisar</Button>
                         )}
@@ -264,6 +412,63 @@ export default function PagosAdmin() {
                 </Button>
                 <Button className="flex-1 font-bold py-2.5 h-auto text-sm" onClick={() => handleBulkReview(true)} disabled={actionLoading}>
                   <Check className="h-4 w-4 mr-2" /> Aprobar Todos
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!editingPayment} onOpenChange={o => { if (!o) setEditingPayment(null); }}>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base sm:text-lg">Editar Pago</DialogTitle>
+          </DialogHeader>
+
+          {editingPayment && (
+            <div className="space-y-4">
+              <div className="bg-accent rounded-lg p-3 sm:p-4 space-y-1.5 text-xs sm:text-sm">
+                <p><strong>Estudiante:</strong> {editingPayment.students?.full_name}</p>
+                <p><strong>Documento:</strong> {editingPayment.students?.document_id}</p>
+                <p><strong>Concepto:</strong> {editingPayment.payment_concepts?.name || editingPayment.reason}</p>
+                <p><strong>Monto actual:</strong> ${Number(editingPayment.amount).toLocaleString('es-CO')}</p>
+                <p><strong>Estado:</strong> {editingPayment.status}</p>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Nuevo monto</label>
+                <input
+                  type="number"
+                  value={newAmount}
+                  onChange={e => setNewAmount(e.target.value)}
+                  className="w-full border rounded-md px-3 py-2 text-sm bg-background"
+                  placeholder="Ej: 150000"
+                />
+              </div>
+
+              <Textarea
+                placeholder="Comentario del ajuste"
+                value={comment}
+                onChange={e => setComment(e.target.value)}
+                className="min-h-20 sm:min-h-24 text-sm"
+              />
+
+              <div className="flex gap-2">
+                <Button
+                  variant="destructive"
+                  className="flex-1 font-bold py-2.5 h-auto text-sm"
+                  onClick={handleDeletePayment}
+                  disabled={actionLoading}
+                >
+                  Eliminar Pago
+                </Button>
+
+                <Button
+                  className="flex-1 font-bold py-2.5 h-auto text-sm"
+                  onClick={handleUpdatePaymentAmount}
+                  disabled={actionLoading}
+                >
+                  Guardar Cambio
                 </Button>
               </div>
             </div>

@@ -1,0 +1,16 @@
+Ahí está el diagrama completo. Puedes hacer clic en cualquier tabla para preguntarme más sobre ella. En resumen:
+Flujo de pagos (las tablas críticas que ya trabajamos):
+
+payment_concepts define qué se cobra (mes, monto)
+payments registra cada pago hecho por un acudiente
+payment_status_logs guarda el historial de cambios de estado de cada pago
+student_charges lleva el saldo real por concepto (⚠️ esta es la fuente de verdad del saldo)
+v_student_balance es la vista que suma student_charges para mostrar el balance total
+
+Resto del sistema:
+
+students es el núcleo — todo se relaciona con él
+grades y teachers clasifican al estudiante
+enrollments registra la matrícula por año
+profiles + student_guardians gestionan los acudientes
+user_roles + user_consents manejan autenticación y permisos

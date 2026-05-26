@@ -1,0 +1,59 @@
+Aquí el flujo completo:
+
+---
+
+## 🗂️ Orden de operaciones para eliminar o modificar un pago
+
+### 1. `payments` — Eliminar o modificar el registro del pago
+```
+DELETE o UPDATE según el caso
+```
+
+### 2. `payment_status_logs` — Eliminar los logs asociados a ese pago
+```
+DELETE WHERE payment_id = '<id del pago>'
+```
+
+### 3. `student_charges` — Corregir el amount_paid y status
+- Si **eliminaste** el pago → `amount_paid = 0`, `status = 'pendiente'`
+- Si **modificaste** el monto → `amount_paid = nuevo valor`
+- Si había **duplicados** → restar el valor duplicado del `amount_paid`
+
+### 4. Verificar con la vista
+```sql
+SELECT * FROM public.v_student_balance
+WHERE student_id = '<id del estudiante>';
+```
+
+---
+
+## ⚠️ Reglas importantes
+
+| Situación | Qué hacer en student_charges |
+|---|---|
+| Pago eliminado | `amount_paid = 0`, `status = 'pendiente'` |
+| Pago duplicado eliminado | `amount_paid = amount_paid - valor_duplicado` |
+| Monto modificado | `amount_paid = nuevo_monto` |
+
+---
+
+## 🔍 Consultas de verificación previas
+
+Antes de tocar nada, siempre correr:
+
+```sql
+-- 1. Confirmar el pago en payments
+SELECT p.id, s.full_name, pc.name, pc.month, pc.year, p.amount, p.status
+FROM public.payments p
+JOIN public.students s ON s.id = p.student_id
+JOIN public.payment_concepts pc ON pc.id = p.concept_id
+WHERE s.full_name ILIKE '%nombre%';
+
+-- 2. Ver student_charges del estudiante
+SELECT * FROM public.student_charges
+WHERE student_id = '<id>';
+
+-- 3. Ver saldo actual
+SELECT * FROM public.v_student_balance
+WHERE student_id = '<id>';
+```
