@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRoles } from '@/hooks/useRoles';
 import { supabase } from '@/lib/supabase';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { paymentUploadSchema, type PaymentUploadInput } from '@/lib/validators';
 import { Card, CardContent } from '@/components/ui/card';
@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Upload, ArrowLeft, Clock } from 'lucide-react';
+import { Upload, ArrowLeft, Clock, CheckCircle2 } from 'lucide-react';
 import { DataAuthorizationModal } from '@/components/DataAuthorizationModal';
 import type { Student, PaymentConcept } from '@/lib/types';
 import logoTamborines from '@/assets/logo-tamborines.jpg';
@@ -152,6 +152,12 @@ function MultiSelectConcepto({ concepts, selected, onChange, error }: MultiSelec
   );
 }
 
+function formatFileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export default function SubirComprobante() {
   const { user } = useAuth();
   const { isSuperAdmin, roles } = useRoles();
@@ -171,6 +177,44 @@ export default function SubirComprobante() {
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<PaymentUploadInput>({
     resolver: zodResolver(paymentUploadSchema),
   });
+
+  const getMissingSubmissionIssues = (formErrors?: FieldErrors<PaymentUploadInput>) => {
+    const issues: string[] = [];
+
+    if (!selectedStudentIds.length) {
+      issues.push('selecciona al menos un estudiante');
+    }
+
+    if (!selectedConceptIds.length) {
+      issues.push('selecciona al menos un concepto o mes');
+    }
+
+    if (!file) {
+      issues.push('adjunta el comprobante');
+    }
+
+    if (selectedStudentIds.some(studentId => !studentPaymentAmounts[studentId] || studentPaymentAmounts[studentId] <= 0)) {
+      issues.push('ingresa un monto válido para cada estudiante');
+    }
+
+    if (formErrors?.student_id?.message) {
+      issues.push(String(formErrors.student_id.message));
+    }
+
+    if (formErrors?.concept_id?.message) {
+      issues.push(String(formErrors.concept_id.message));
+    }
+
+    if (formErrors?.reason?.message) {
+      issues.push(String(formErrors.reason.message));
+    }
+
+    if (formErrors?.amount?.message) {
+      issues.push(String(formErrors.amount.message));
+    }
+
+    return issues;
+  };
 
   useEffect(() => {
     if (user) {
@@ -381,37 +425,21 @@ const loadStudents = async () => {
 
 
   const onSubmit = async (data: PaymentUploadInput) => {
-    if (!file) {
-      toast.error('Selecciona un comprobante');
+    const issues = getMissingSubmissionIssues();
+    if (issues.length > 0) {
+      toast.error(`Completa estos datos: ${issues.join(' · ')}`);
       return;
     }
-if (file.size > 50 * 1024 * 1024) {
+
+    if (file.size > 50 * 1024 * 1024) {
       toast.error('El archivo no puede superar 50MB');
       return;
     }
+
     const allowed = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'];
     if (!allowed.includes(file.type)) {
       toast.error('Solo se permiten archivos PDF, JPG o PNG');
       return;
-    }
-
-    if (selectedStudentIds.length === 0) {
-      toast.error('Selecciona al menos un estudiante');
-      return;
-    }
-
-    if (selectedConceptIds.length === 0) {
-      toast.error('Selecciona al menos un mes/concepto');
-      return;
-    }
-
-    // Validar que todos los estudiantes tienen monto
-    for (const studentId of selectedStudentIds) {
-      if (!studentPaymentAmounts[studentId] || studentPaymentAmounts[studentId] <= 0) {
-        const student = students.find(s => s.id === studentId);
-        toast.error(`Ingresa un monto válido para ${student?.full_name}`);
-        return;
-      }
     }
 
     setLoading(true);
@@ -488,7 +516,7 @@ if (file.size > 50 * 1024 * 1024) {
         }
       }
 
-      toast.success('¡Comprobante enviado exitosamente! Será revisado pronto.');
+      toast.success(`¡Comprobante ${file.name} enviado exitosamente! Será revisado pronto.`);
       navigate('/panel');
     } catch (error: any) {
       toast.error(error.message || 'Error al subir comprobante');
@@ -546,6 +574,16 @@ if (file.size > 50 * 1024 * 1024) {
 
   const canSeePaymentButton = user?.email === 'ldanielahb@gmail.com' || isSuperAdmin || roles.includes('admin') ;
 
+  const handleInvalidSubmit = (formErrors: FieldErrors<PaymentUploadInput>) => {
+    const issues = getMissingSubmissionIssues(formErrors);
+    if (issues.length > 0) {
+      toast.error(`Completa estos datos: ${issues.join(' · ')}`);
+      return;
+    }
+
+    toast.error('Revisa los campos del formulario antes de enviar el comprobante.');
+  };
+
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8">
       <div className="max-w-2xl mx-auto space-y-4">
@@ -560,7 +598,7 @@ if (file.size > 50 * 1024 * 1024) {
         
         <Card className="w-full">
           <CardContent className="pt-5 sm:pt-6 px-4 sm:px-6">
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 sm:space-y-6">
+            <form onSubmit={handleSubmit(onSubmit, handleInvalidSubmit)} className="space-y-5 sm:space-y-6">
               {/* Estudiantes */}
               <div>
                 <Label className="text-sm sm:text-base">Estudiantes *</Label>
@@ -586,7 +624,7 @@ if (file.size > 50 * 1024 * 1024) {
               {/* Razón del pago */}
               <div>
                 <Label className="text-sm sm:text-base">Razón del pago *</Label>
-                <Select onValueChange={v => setValue('reason', v as any)}>
+                <Select onValueChange={v => setValue('reason', v as PaymentUploadInput['reason'])}>
                   <SelectTrigger className="mt-1">
                     <SelectValue placeholder="Seleccionar razón" />
                   </SelectTrigger>
@@ -648,8 +686,15 @@ if (file.size > 50 * 1024 * 1024) {
                   type="file" 
                   accept=".pdf,.jpg,.jpeg,.png" 
                   onChange={e => setFile(e.target.files?.[0] || null)} 
-                  className="mt-1" 
+                  className={`mt-1 ${file ? 'border-green-500 bg-green-50 text-green-700 focus-visible:ring-green-500' : ''}`} 
                 />
+                {file && (
+                  <div className="mt-2 flex items-center gap-2 rounded-md border border-green-500 bg-green-50 px-3 py-2 text-sm text-green-700">
+                    <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
+                    <span className="truncate font-medium">{file.name}</span>
+                    <span className="ml-auto flex-shrink-0 text-xs text-green-600">{formatFileSize(file.size)}</span>
+                  </div>
+                )}
               </div>
 
               {/* Observaciones */}
