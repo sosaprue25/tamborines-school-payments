@@ -11,7 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Search, Plus, Trash2, XCircle, Download, Upload } from 'lucide-react';
+import { Search, Plus, Trash2, XCircle, Download, Upload, UserCog } from 'lucide-react';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { downloadUserTemplate, parseUserExcel, validateUniqueEmails } from '@/lib/excelUtils';
 import type { AppRole } from '@/lib/types';
 
@@ -252,7 +253,7 @@ export default function UsuariosRoles() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-extrabold">Gestión de Usuarios y Roles</h1>
+      <PageHeader title="Gestión de Usuarios y Roles" subtitle="Administra cuentas, roles y permisos del sistema" icon={UserCog} />
       <div className="flex items-center gap-4 mb-2">
         <Button variant="default" onClick={() => setShowAddUser(true)}>
           <Plus className="h-4 w-4 mr-1" /> Agregar usuario

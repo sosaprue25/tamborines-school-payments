@@ -124,10 +124,10 @@ export default function Register() {
   );
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-lg shadow-lg">
+    <div className="bg-auth-gradient flex min-h-screen items-center justify-center p-4">
+      <Card className="w-full max-w-lg animate-scale-in border-border/60 shadow-soft-xl">
         <CardHeader className="text-center pb-3 sm:pb-4">
-          <img src={logoTamborines} alt="Hogar Infantil Tamborines" className="h-14 sm:h-16 w-14 sm:w-16 mx-auto rounded-xl object-cover shadow" />
+          <img src={logoTamborines} alt="Hogar Infantil Tamborines" className="h-14 sm:h-16 w-14 sm:w-16 mx-auto rounded-xl object-cover shadow-soft-lg ring-4 ring-primary/10 transition-transform duration-300 hover:scale-105" />
           <h1 className="text-lg sm:text-xl font-extrabold mt-2">Registro de Acudiente</h1>
           <StepIndicator />
         </CardHeader>
@@ -164,7 +164,7 @@ export default function Register() {
                 <div>
                   <Label className="text-sm sm:text-base">Grado (opcional)</Label>
                   <select
-                    className="border rounded px-3 py-2.5 text-sm mt-1.5 w-full focus:outline-none focus:ring"
+                    className="h-10 rounded-md border border-input bg-background px-3 text-sm shadow-soft-xs transition-colors hover:border-primary/40 mt-1.5 w-full focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/60"
                     {...studentForm.register('grade_id')}
                     value={studentForm.watch('grade_id')}
                     onChange={e => studentForm.setValue('grade_id', e.target.value, { shouldValidate: true })}

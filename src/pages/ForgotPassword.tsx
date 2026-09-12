@@ -26,10 +26,10 @@ export default function ForgotPassword() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md shadow-lg">
+    <div className="bg-auth-gradient flex min-h-screen items-center justify-center p-4">
+      <Card className="w-full max-w-md animate-scale-in border-border/60 shadow-soft-xl">
         <CardHeader className="text-center">
-          <img src="/logo-tamborines.jpg" alt="Logo" className="h-16 w-16 mx-auto rounded-xl object-cover shadow" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+          <img src="/logo-tamborines.jpg" alt="Logo" className="h-16 w-16 mx-auto rounded-xl object-cover shadow-soft-lg ring-4 ring-primary/10 transition-transform duration-300 hover:scale-105" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
           <h1 className="text-xl font-extrabold mt-2">Recuperar Contraseña</h1>
         </CardHeader>
         <CardContent>

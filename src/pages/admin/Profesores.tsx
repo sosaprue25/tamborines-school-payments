@@ -7,7 +7,8 @@ import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
-import { Plus, Pencil } from 'lucide-react';
+import { Plus, Pencil, Users } from 'lucide-react';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 export default function Profesores() {
   const [items, setItems] = useState<any[]>([]);
@@ -46,10 +47,9 @@ export default function Profesores() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-extrabold">Profesores</h1>
-        <Button onClick={openCreate} className="font-bold"><Plus className="h-4 w-4 mr-2" /> Nuevo Profesor</Button>
-      </div>
+      <PageHeader title="Profesores" subtitle="Gestiona el equipo docente del hogar infantil" icon={Users}>
+        <Button onClick={openCreate} className="font-bold"><Plus className="mr-2 h-4 w-4" /> Nuevo Profesor</Button>
+      </PageHeader>
       <Card>
         <CardContent className="pt-6">
           <Table>

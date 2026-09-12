@@ -86,8 +86,8 @@ export default function ResetPassword() {
 
   if (checking) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <Card className="w-full max-w-md shadow-lg">
+      <div className="bg-auth-gradient flex min-h-screen items-center justify-center p-4">
+        <Card className="w-full max-w-md animate-scale-in border-border/60 shadow-soft-xl">
           <CardContent className="pt-12 text-center">
             <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
             <p className="text-muted-foreground mt-4">Verificando enlace de recuperación...</p>
@@ -99,8 +99,8 @@ export default function ResetPassword() {
 
   if (error && !success) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <Card className="w-full max-w-md shadow-lg">
+      <div className="bg-auth-gradient flex min-h-screen items-center justify-center p-4">
+        <Card className="w-full max-w-md animate-scale-in border-border/60 shadow-soft-xl">
           <CardHeader className="text-center">
             <AlertCircle className="h-12 w-12 text-destructive mx-auto" />
             <h1 className="text-xl font-extrabold mt-2">Enlace inválido</h1>
@@ -121,8 +121,8 @@ export default function ResetPassword() {
 
   if (success) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <Card className="w-full max-w-md shadow-lg">
+      <div className="bg-auth-gradient flex min-h-screen items-center justify-center p-4">
+        <Card className="w-full max-w-md animate-scale-in border-border/60 shadow-soft-xl">
           <CardHeader className="text-center">
             <CheckCircle className="h-12 w-12 text-primary mx-auto" />
             <h1 className="text-xl font-extrabold mt-2">¡Éxito!</h1>
@@ -137,8 +137,8 @@ export default function ResetPassword() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md shadow-lg">
+    <div className="bg-auth-gradient flex min-h-screen items-center justify-center p-4">
+      <Card className="w-full max-w-md animate-scale-in border-border/60 shadow-soft-xl">
         <CardHeader className="text-center space-y-2">
           <h1 className="text-xl font-extrabold">Establecer Nueva Contraseña</h1>
           <p className="text-muted-foreground text-sm">Ingresa tu nueva contraseña</p>

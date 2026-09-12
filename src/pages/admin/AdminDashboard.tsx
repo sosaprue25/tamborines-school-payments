@@ -5,10 +5,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/StatusBadge';
-import { Users, Clock, CheckCircle, AlertTriangle, DollarSign, TrendingUp, Search } from 'lucide-react';
+import { Users, Clock, CheckCircle, AlertTriangle, DollarSign, TrendingUp, Search, LayoutDashboard } from 'lucide-react';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PaymentFloatingButton } from '@/components/PaymentFloatingButton';
-import logoTamborines from '@/assets/logo-tamborines.jpg';
 
 export default function AdminDashboard() {
   const [kpis, setKpis] = useState({
@@ -235,12 +235,13 @@ export default function AdminDashboard() {
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8">
     <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6">
-      <div className="flex items-center gap-2 sm:gap-3">
-        <img src={logoTamborines} alt="Tamborines" className="h-8 sm:h-10 w-8 sm:w-10 rounded-lg object-cover shadow flex-shrink-0" />
-        <h1 className="text-lg sm:text-2xl font-extrabold">Panel de Administración</h1>
-      </div>
+      <PageHeader
+        title="Panel de Administración"
+        subtitle="Resumen general de estudiantes, pagos y recaudo"
+        icon={LayoutDashboard}
+      />
 
-  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+  <div className="stagger grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3">
   <KPICard
     title="Total Estudiantes"
     value={kpis.totalStudents}
@@ -364,10 +365,13 @@ export default function AdminDashboard() {
       <Card>
         <CardHeader className="px-4 sm:px-6 py-4 sm:py-6">
           <div className="flex flex-col gap-4">
-            <CardTitle className="text-lg sm:text-base">Estudiantes - Resumen Financiero</CardTitle>
-            <div className="flex flex-col gap-3">
+            <CardTitle className="flex items-center gap-2 text-lg sm:text-base">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><Users className="h-4 w-4" /></span>
+              Estudiantes — Resumen Financiero
+            </CardTitle>
+            <div className="flex flex-col gap-3 sm:flex-row">
               <select
-                className="border rounded px-3 py-2.5 text-sm w-full focus:outline-none focus:ring"
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm shadow-soft-xs transition-colors hover:border-primary/40 w-full focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/60"
                 value={gradeFilter}
                 onChange={e => setGradeFilter(e.target.value)}
               >
@@ -392,9 +396,15 @@ export default function AdminDashboard() {
         </CardHeader>
         <CardContent className="px-4 sm:px-6">
           {!gradeFilter ? (
-            <p className="text-muted-foreground text-center py-6 text-sm">Selecciona un grado para ver estudiantes.</p>
+            <div className="flex flex-col items-center gap-2 py-10 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground"><Search className="h-6 w-6" /></span>
+              <p className="text-sm text-muted-foreground">Selecciona un grado para ver estudiantes.</p>
+            </div>
           ) : filteredStudents.length === 0 ? (
-            <p className="text-muted-foreground text-center py-6 text-sm">No se encontraron estudiantes.</p>
+            <div className="flex flex-col items-center gap-2 py-10 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground"><Users className="h-6 w-6" /></span>
+              <p className="text-sm text-muted-foreground">No se encontraron estudiantes.</p>
+            </div>
           ) : (
             <div className="overflow-x-auto -mx-4 sm:mx-0">
               <Table className="text-sm">
@@ -436,13 +446,13 @@ export default function AdminDashboard() {
                       </TableCell>
                       <TableCell>
                         {st.estado === 'paz' && (
-                          <span className="text-xs font-bold text-primary">Paz y Salvo</span>
+                          <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary">Paz y Salvo</span>
                         )}
                         {st.estado === 'sin-cargos' && (
-                          <span className="text-xs text-muted-foreground">Sin cargos</span>
+                          <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">Sin cargos</span>
                         )}
                         {st.estado === 'deuda' && (
-                          <span className="text-xs font-bold text-destructive">Debe</span>
+                          <span className="inline-flex items-center rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-bold text-destructive">Debe</span>
                         )}
                       </TableCell>
                     </TableRow>
@@ -456,10 +466,18 @@ export default function AdminDashboard() {
 
       {/* Pagos recientes */}
       <Card>
-        <CardHeader className="px-4 sm:px-6 py-4 sm:py-6"><CardTitle className="text-lg sm:text-base">Pagos Recientes</CardTitle></CardHeader>
+        <CardHeader className="px-4 sm:px-6 py-4 sm:py-6">
+          <CardTitle className="flex items-center gap-2 text-lg sm:text-base">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><DollarSign className="h-4 w-4" /></span>
+            Pagos Recientes
+          </CardTitle>
+        </CardHeader>
         <CardContent className="px-4 sm:px-6">
           {recent.length === 0 ? (
-            <p className="text-muted-foreground text-center py-6 text-sm">Sin pagos registrados.</p>
+            <div className="flex flex-col items-center gap-2 py-10 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground"><DollarSign className="h-6 w-6" /></span>
+              <p className="text-sm text-muted-foreground">Sin pagos registrados.</p>
+            </div>
           ) : (
             <div className="overflow-x-auto -mx-4 sm:mx-0">
               <Table className="text-sm">

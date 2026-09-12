@@ -12,6 +12,7 @@ import { Separator } from '@/components/ui/separator';
 import { StatusBadge } from '@/components/StatusBadge';
 import { toast } from 'sonner';
 import { Plus, Pencil, Search, Eye, DollarSign, User, GraduationCap, Trash2, UserX, AlertTriangle } from 'lucide-react';
+import { PageHeader } from '@/components/layout/PageHeader';
 import type { Teacher } from '@/lib/types';
 
 export default function Estudiantes() {
@@ -461,12 +462,11 @@ const linkGuardian = async (profile: any) => {
     <div className="space-y-6">
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">Estudiantes</h1>
+      <PageHeader title="Estudiantes" subtitle="Administra los estudiantes y su estado financiero" icon={GraduationCap}>
         <Button onClick={openCreate} className="font-bold">
-          <Plus className="h-4 w-4 mr-2" /> Nuevo Estudiante
+          <Plus className="mr-2 h-4 w-4" /> Nuevo Estudiante
         </Button>
-      </div>
+      </PageHeader>
 
       {/* Search */}
       <div className="relative max-w-sm">

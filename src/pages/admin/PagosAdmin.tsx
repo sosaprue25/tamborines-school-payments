@@ -9,7 +9,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Eye, Check, X } from 'lucide-react';
+import { Eye, Check, X, CreditCard } from 'lucide-react';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 export default function PagosAdmin() {
   const { user } = useAuth();
@@ -240,18 +241,16 @@ export default function PagosAdmin() {
   return (
     <div className="space-y-4 sm:space-y-6 w-full px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-4 sm:gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="text-lg sm:text-2xl font-extrabold">Gestión de Pagos</h1>
+        <PageHeader title="Gestión de Pagos" subtitle="Revisa y aprueba los comprobantes enviados" icon={CreditCard}>
           {selectedPayments.length > 0 && (
-            <Button 
-              variant="outline" 
+            <Button
               onClick={() => setBulkMode(true)}
-              className="font-bold text-xs sm:text-sm py-2 sm:py-2.5 h-auto w-fit"
+              className="w-fit text-xs font-bold sm:text-sm"
             >
               Revisar {selectedPayments.length} seleccionado(s)
             </Button>
           )}
-        </div>
+        </PageHeader>
         
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <Select value={filterStatus} onValueChange={setFilterStatus}>

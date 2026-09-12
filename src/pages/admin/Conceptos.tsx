@@ -9,7 +9,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 
-import { Plus, Pencil } from 'lucide-react';
+import { Plus, Pencil, BookOpen } from 'lucide-react';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 export default function Conceptos() {
   const [items, setItems] = useState<any[]>([]);
@@ -64,10 +65,9 @@ export default function Conceptos() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-extrabold">Conceptos de Cobro</h1>
-        <Button onClick={openCreate} className="font-bold"><Plus className="h-4 w-4 mr-2" /> Nuevo Concepto</Button>
-      </div>
+      <PageHeader title="Conceptos de Cobro" subtitle="Define mensualidades, inscripciones y otros cobros" icon={BookOpen}>
+        <Button onClick={openCreate} className="font-bold"><Plus className="mr-2 h-4 w-4" /> Nuevo Concepto</Button>
+      </PageHeader>
       <Card>
         <CardContent className="pt-6">
           <div className="overflow-x-auto">

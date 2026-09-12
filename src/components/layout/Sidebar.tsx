@@ -35,11 +35,19 @@ function NavLink({ to, label, icon: Icon, active, onClick }: { to: string; label
       to={to}
       onClick={onClick}
       className={cn(
-        'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
-        active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground/80 hover:bg-accent hover:text-accent-foreground'
+        'group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200 ease-smooth',
+        active
+          ? 'bg-primary text-primary-foreground shadow-soft-md'
+          : 'text-foreground/75 hover:bg-accent hover:text-accent-foreground hover:translate-x-0.5'
       )}
     >
-      <Icon className="h-4 w-4 shrink-0" />
+      <span
+        className={cn(
+          'absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-primary-foreground transition-all duration-200',
+          active ? 'opacity-100' : 'opacity-0'
+        )}
+      />
+      <Icon className={cn('h-4 w-4 shrink-0 transition-transform duration-200', !active && 'group-hover:scale-110')} />
       {label}
     </Link>
   );
@@ -66,17 +74,21 @@ export function Sidebar() {
 
   const NavContent = () => (
     <div className="flex flex-col h-full">
-      <div className="p-4 flex items-center gap-3">
-        <img src={logoTamborines} alt="Tamborines" className="h-10 w-10 rounded-lg object-cover" />
+      <div className="flex items-center gap-3 p-4">
+        <img
+          src={logoTamborines}
+          alt="Tamborines"
+          className="h-11 w-11 rounded-xl object-cover shadow-soft-sm ring-1 ring-border/60"
+        />
         <div>
-          <h2 className="font-extrabold text-sm leading-tight text-foreground">Hogar Infantil</h2>
-          <p className="text-xs text-muted-foreground font-semibold">Tamborines</p>
+          <h2 className="text-sm font-extrabold leading-tight text-foreground">Hogar Infantil</h2>
+          <p className="text-xs font-semibold text-primary">Tamborines</p>
         </div>
       </div>
 
       <Separator />
 
-      <nav className="flex-1 py-2 px-2 overflow-auto space-y-0.5">
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3 scroll-smooth">
         {isAcudiente && (
           <>
             <SectionLabel>Acudiente</SectionLabel>
@@ -103,14 +115,26 @@ export function Sidebar() {
         )}
       </nav>
 
-      <Separator />
-
-      <div className="p-4">
-        <p className="text-sm font-bold truncate">{profile?.full_name || 'Usuario'}</p>
-        <p className="text-xs text-muted-foreground truncate">{profile?.email}</p>
-        <Button variant="ghost" size="sm" onClick={handleSignOut} className="w-full mt-2 justify-start text-muted-foreground hover:text-destructive">
-          <LogOut className="h-4 w-4 mr-2" /> Cerrar Sesión
-        </Button>
+      <div className="p-3">
+        <div className="rounded-xl border border-border/60 bg-muted/40 p-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-emerald-600 text-sm font-bold text-primary-foreground shadow-soft-sm">
+              {(profile?.full_name || 'U').trim().charAt(0).toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold leading-tight">{profile?.full_name || 'Usuario'}</p>
+              <p className="truncate text-xs text-muted-foreground">{profile?.email}</p>
+            </div>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleSignOut}
+            className="mt-2 w-full justify-start text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+          >
+            <LogOut className="mr-2 h-4 w-4" /> Cerrar Sesión
+          </Button>
+        </div>
       </div>
     </div>
   );
@@ -118,21 +142,21 @@ export function Sidebar() {
   return (
     <>
       {/* Mobile top bar */}
-      <div className="md:hidden fixed top-0 left-0 right-0 z-50 bg-card border-b px-3 py-2.5 flex items-center gap-3">
+      <div className="glass fixed left-0 right-0 top-0 z-50 flex items-center gap-3 border-b border-border/60 px-3 py-2.5 md:hidden">
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon" className="shrink-0"><Menu className="h-5 w-5" /></Button>
           </SheetTrigger>
-          <SheetContent side="left" className="p-0 w-64">
+          <SheetContent side="left" className="w-64 p-0">
             <NavContent />
           </SheetContent>
         </Sheet>
-        <img src={logoTamborines} alt="Logo" className="h-8 w-8 rounded-lg object-cover" />
-        <span className="font-extrabold text-sm">Tamborines</span>
+        <img src={logoTamborines} alt="Logo" className="h-8 w-8 rounded-lg object-cover ring-1 ring-border/60" />
+        <span className="text-sm font-extrabold">Tamborines</span>
       </div>
 
       {/* Desktop sidebar */}
-      <aside className="hidden md:flex w-64 border-r bg-card flex-col h-screen shrink-0 fixed top-0 left-0 z-40">
+      <aside className="fixed left-0 top-0 z-40 hidden h-screen w-64 shrink-0 flex-col border-r border-border/60 bg-card shadow-soft-sm md:flex">
         <NavContent />
       </aside>
 

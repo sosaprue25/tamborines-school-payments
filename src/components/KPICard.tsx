@@ -41,12 +41,12 @@ export function KPICard({ title, value, icon: Icon, description, variant = 'defa
     <div
       onClick={onClick}
       className={cn(
-        'relative flex flex-col gap-2.5 rounded-xl border border-border/40 bg-card p-3.5 overflow-hidden',
-        onClick && 'cursor-pointer hover:border-border/80 transition-colors'
+        'group relative flex flex-col gap-2.5 overflow-hidden rounded-xl border border-border/50 bg-card p-3.5 shadow-soft-sm transition-all duration-300 ease-smooth',
+        onClick && 'cursor-pointer hover:-translate-y-1 hover:border-border/80 hover:shadow-soft-lg'
       )}
     >
       {/* barra de color superior */}
-      <div className={cn('absolute inset-x-0 top-0 h-[3px] rounded-t-xl', v.bar)} />
+      <div className={cn('absolute inset-x-0 top-0 h-[3px] rounded-t-xl transition-all duration-300 group-hover:h-[5px]', v.bar)} />
 
       <div className="flex items-start justify-between gap-2 pt-0.5">
         <p className="text-[11px] leading-tight text-muted-foreground">{title}</p>

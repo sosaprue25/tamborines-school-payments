@@ -18,6 +18,7 @@ import { DataAuthorizationModal } from '@/components/DataAuthorizationModal';
 import type { Student, PaymentConcept } from '@/lib/types';
 import logoTamborines from '@/assets/logo-tamborines.jpg';
 import { PaymentFloatingButton } from '@/components/PaymentFloatingButton';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 
 // Multi-select para estudiantes
@@ -436,21 +437,35 @@ const loadStudents = async () => {
       return;
     }
 
-    const allowed = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'];
-    if (!allowed.includes(file.type)) {
+    // Validamos por EXTENSIÓN, no por file.type: algunos navegadores (iOS/HEIC,
+    // imágenes de WhatsApp, ciertos gestores de archivos Android, PDFs abiertos
+    // desde otras apps) reportan file.type vacío o no estándar y bloqueaban
+    // archivos válidos. La extensión coincide con el accept del input.
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    const mimeByExt: Record<string, string> = {
+      pdf: 'application/pdf',
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      png: 'image/png',
+    };
+    if (!mimeByExt[ext]) {
       toast.error('Solo se permiten archivos PDF, JPG o PNG');
       return;
     }
+    // Usamos el file.type solo si es uno de los válidos; si viene vacío o raro,
+    // derivamos el contentType desde la extensión para guardarlo correctamente.
+    const contentType = Object.values(mimeByExt).includes(file.type)
+      ? file.type
+      : mimeByExt[ext];
 
     setLoading(true);
     try {
       const now = new Date();
-      const ext = file.name.split('.').pop();
       const filePath = `payments/${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${crypto.randomUUID()}.${ext}`;
 
       const { error: upErr } = await supabase.storage
         .from('payment-receipts')
-        .upload(filePath, file);
+        .upload(filePath, file, { contentType });
       if (upErr) throw upErr;
 
       // Para cada estudiante seleccionado
@@ -508,7 +523,7 @@ const loadStudents = async () => {
             reason: data.reason,
             amount: amountToRecord,
             receipt_path: filePath,
-            receipt_mime: file.type,
+            receipt_mime: contentType,
             status: 'pago_guardado',
             note: data.note || null,
           });
@@ -587,15 +602,15 @@ const loadStudents = async () => {
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8">
       <div className="max-w-2xl mx-auto space-y-4">
-        <Link 
-          to="/panel" 
-          className="inline-flex items-center text-xs sm:text-sm text-muted-foreground hover:text-foreground font-medium"
+        <Link
+          to="/panel"
+          className="inline-flex items-center text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:text-sm"
         >
-          <ArrowLeft className="h-4 w-4 mr-1 flex-shrink-0" /> Volver al panel
+          <ArrowLeft className="mr-1 h-4 w-4 flex-shrink-0" /> Volver al panel
         </Link>
-        
-        <h1 className="text-xl sm:text-2xl font-extrabold">Subir Comprobante de Pago</h1>
-        
+
+        <PageHeader title="Subir Comprobante de Pago" subtitle="Adjunta el soporte y registra tu pago" icon={Upload} />
+
         <Card className="w-full">
           <CardContent className="pt-5 sm:pt-6 px-4 sm:px-6">
             <form onSubmit={handleSubmit(onSubmit, handleInvalidSubmit)} className="space-y-5 sm:space-y-6">
@@ -682,17 +697,38 @@ const loadStudents = async () => {
               {/* Comprobante */}
               <div>
                 <Label className="text-sm sm:text-base">Comprobante (PDF, JPG, PNG - máx 50MB) *</Label>
-                <Input 
-                  type="file" 
-                  accept=".pdf,.jpg,.jpeg,.png" 
-                  onChange={e => setFile(e.target.files?.[0] || null)} 
-                  className={`mt-1 ${file ? 'border-green-500 bg-green-50 text-green-700 focus-visible:ring-green-500' : ''}`} 
-                />
+                <label
+                  className={`mt-1 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-all duration-200 ${
+                    file ? 'border-primary/50 bg-primary/5' : 'border-border hover:border-primary/50 hover:bg-muted/40'
+                  }`}
+                >
+                  <span
+                    className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
+                      file ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
+                    }`}
+                  >
+                    {file ? <CheckCircle2 className="h-5 w-5" /> : <Upload className="h-5 w-5" />}
+                  </span>
+                  {file ? (
+                    <span className="text-sm font-medium text-primary">Archivo seleccionado — toca para cambiar</span>
+                  ) : (
+                    <>
+                      <span className="text-sm font-medium text-foreground">Toca para seleccionar tu comprobante</span>
+                      <span className="text-xs text-muted-foreground">PDF, JPG o PNG · máximo 50MB</span>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                    onChange={e => setFile(e.target.files?.[0] || null)}
+                    className="sr-only"
+                  />
+                </label>
                 {file && (
-                  <div className="mt-2 flex items-center gap-2 rounded-md border border-green-500 bg-green-50 px-3 py-2 text-sm text-green-700">
+                  <div className="mt-2 flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-sm text-primary">
                     <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
                     <span className="truncate font-medium">{file.name}</span>
-                    <span className="ml-auto flex-shrink-0 text-xs text-green-600">{formatFileSize(file.size)}</span>
+                    <span className="ml-auto flex-shrink-0 text-xs text-primary/80">{formatFileSize(file.size)}</span>
                   </div>
                 )}
               </div>

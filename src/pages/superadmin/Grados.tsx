@@ -6,7 +6,8 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
-import { Plus, Pencil } from 'lucide-react';
+import { Plus, Pencil, GraduationCap } from 'lucide-react';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 export default function Grados() {
   const [grades, setGrades] = useState<any[]>([]);
@@ -51,10 +52,9 @@ export default function Grados() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-extrabold">Gestión de Grados</h1>
-        <Button onClick={openCreate} className="font-bold"><Plus className="h-4 w-4 mr-2" /> Nuevo Grado</Button>
-      </div>
+      <PageHeader title="Gestión de Grados" subtitle="Organiza los grados y grupos de la institución" icon={GraduationCap}>
+        <Button onClick={openCreate} className="font-bold"><Plus className="mr-2 h-4 w-4" /> Nuevo Grado</Button>
+      </PageHeader>
       <Card>
         <CardContent className="pt-6">
           <div className="overflow-x-auto">

@@ -16,11 +16,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { StatusBadge } from '@/components/StatusBadge';
-import { Upload, GraduationCap, CheckCircle, AlertCircle, Clock } from 'lucide-react';
+import { Upload, GraduationCap, CheckCircle, AlertCircle, Clock, Receipt, Wallet, ListChecks, History, LayoutDashboard } from 'lucide-react';
 import { DataAuthorizationModal } from '@/components/DataAuthorizationModal';
 import type { StudentCharge, Payment } from '@/lib/types';
 import logoTamborines from '@/assets/logo-tamborines.jpg';
 import { PaymentFloatingButton } from '@/components/PaymentFloatingButton';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { cn } from '@/lib/utils';
 
 export default function GuardianDashboard() {
   const { toast } = useToast();
@@ -279,15 +281,14 @@ export default function GuardianDashboard() {
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8">
     <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <h1 className="text-xl sm:text-2xl font-extrabold">Mi Panel</h1>
-        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-          <Button variant="outline" onClick={() => setShowAddStudent(true)} className="font-bold text-sm py-2.5 h-auto">+ Agregar Alumno</Button>
-          <Link to="/panel/subir-comprobante" className="w-full">
-            <Button className="font-bold text-sm py-2.5 h-auto w-full sm:w-auto"><Upload className="h-4 w-4 mr-2 flex-shrink-0" /> Subir Comprobante</Button>
-          </Link>
-        </div>
-      </div>
+      <PageHeader title="Mi Panel" subtitle="Gestiona los pagos y el estado de tus alumnos" icon={LayoutDashboard}>
+        <Button variant="outline" onClick={() => setShowAddStudent(true)} className="flex-1 font-bold sm:flex-none">
+          + Agregar Alumno
+        </Button>
+        <Link to="/panel/subir-comprobante" className="flex-1 sm:flex-none">
+          <Button className="w-full font-bold"><Upload className="mr-2 h-4 w-4 flex-shrink-0" /> Subir Comprobante</Button>
+        </Link>
+      </PageHeader>
 
       {/* Modal para agregar alumno */}
       <Dialog open={showAddStudent} onOpenChange={setShowAddStudent}>
@@ -316,7 +317,7 @@ export default function GuardianDashboard() {
             <div>
               <Label className="text-sm sm:text-base">Grado</Label>
               <select
-                className="border rounded px-3 py-2.5 text-sm mt-1 w-full focus:outline-none focus:ring"
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm shadow-soft-xs transition-colors hover:border-primary/40 mt-1 w-full focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/60"
                 value={addForm.grade_id}
                 onChange={e => setAddForm(f => ({ ...f, grade_id: e.target.value }))}
               >
@@ -353,11 +354,13 @@ export default function GuardianDashboard() {
             const student = students.find(s => s.id === selectedStudentId) || students[0];
             if (!selectedStudentId) setSelectedStudentId(student.id);
             return (
-              <Card key={student.id} className="border-l-4 border-l-primary mb-4">
-                <CardHeader className="pb-2 px-4 sm:px-6 py-3 sm:py-4">
-                  <div className="flex items-start justify-between flex-wrap gap-2">
-                    <div className="flex items-start gap-2 sm:gap-3 min-w-0">
-                      <GraduationCap className="h-5 sm:h-7 w-5 sm:w-7 text-primary flex-shrink-0 mt-1" />
+              <Card key={student.id} className="mb-4 overflow-hidden border-l-4 border-l-primary bg-gradient-to-r from-primary/[0.06] to-transparent">
+                <CardHeader className="px-4 py-3 pb-2 sm:px-6 sm:py-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-start gap-2 sm:gap-3">
+                      <span className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:h-11 sm:w-11">
+                        <GraduationCap className="h-5 w-5 sm:h-6 sm:w-6" />
+                      </span>
                       <div className="min-w-0">
                         <CardTitle className="text-base sm:text-lg truncate">{student.full_name}</CardTitle>
                         <p className="text-xs sm:text-sm text-muted-foreground truncate">Doc: {student.document_id} · Grado: {grades.find(g => g.id === student.grade_id)?.name || 'Sin asignar'}</p>
@@ -419,31 +422,65 @@ export default function GuardianDashboard() {
         }
         pazYSalvo = cubiertoMesActual || (balance <= 0 && totalDue > 0);
         return (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4 mb-4">
-            <Card><CardContent className="p-3 sm:p-4 text-center">
-              <p className="text-xs text-muted-foreground font-medium">Total Facturado</p>
-              <p className="text-lg sm:text-2xl font-extrabold mt-1">${totalDue.toLocaleString('es-CO')}</p>
-            </CardContent></Card>
-            <Card><CardContent className="p-3 sm:p-4 text-center">
-              <p className="text-xs text-muted-foreground font-medium">Total Pagado</p>
-              <p className="text-lg sm:text-2xl font-extrabold text-primary mt-1">${totalPaid.toLocaleString('es-CO')}</p>
-            </CardContent></Card>
-            <Card><CardContent className="p-3 sm:p-4 text-center">
-              <p className="text-xs text-muted-foreground font-medium">Saldo Pendiente</p>
-              <p className="text-lg sm:text-2xl font-extrabold mt-1">${Math.max(0, balance).toLocaleString('es-CO')}</p>
-            </CardContent></Card>
-            <Card><CardContent className="p-3 sm:p-4 text-center">
-              <p className="text-xs text-muted-foreground font-medium">Estado</p>
-              <div className="flex items-center justify-center gap-1 sm:gap-1.5 mt-2 min-h-[2rem]">
-                {pazYSalvo ? (
-                  <><CheckCircle className="h-4 sm:h-5 w-4 sm:w-5 text-primary flex-shrink-0" /><span className="font-extrabold text-primary text-xs sm:text-sm">Paz y Salvo</span></>
-                ) : totalDue === 0 ? (
-                  <span className="font-bold text-muted-foreground text-xs sm:text-sm">Sin cargos</span>
-                ) : (
-                  <><AlertCircle className="h-4 sm:h-5 w-4 sm:w-5 text-destructive flex-shrink-0" /><span className="font-extrabold text-destructive text-xs sm:text-sm">Con Deuda</span></>
-                )}
-              </div>
-            </CardContent></Card>
+          <div className="stagger mb-4 grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+            <Card className="group overflow-hidden hover:shadow-soft-md">
+              <CardContent className="p-3.5 sm:p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-[11px]">Total Facturado</p>
+                  <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-transform duration-300 group-hover:scale-110">
+                    <Receipt className="h-4 w-4" />
+                  </span>
+                </div>
+                <p className="mt-2 text-lg font-extrabold leading-tight tracking-tight sm:text-2xl">${totalDue.toLocaleString('es-CO')}</p>
+              </CardContent>
+            </Card>
+            <Card className="group overflow-hidden hover:shadow-soft-md">
+              <CardContent className="p-3.5 sm:p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-[11px]">Total Pagado</p>
+                  <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-transform duration-300 group-hover:scale-110">
+                    <CheckCircle className="h-4 w-4" />
+                  </span>
+                </div>
+                <p className="mt-2 text-lg font-extrabold leading-tight tracking-tight text-primary sm:text-2xl">${totalPaid.toLocaleString('es-CO')}</p>
+              </CardContent>
+            </Card>
+            <Card className="group overflow-hidden hover:shadow-soft-md">
+              <CardContent className="p-3.5 sm:p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-[11px]">Saldo Pendiente</p>
+                  <span className={cn(
+                    'flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg transition-transform duration-300 group-hover:scale-110',
+                    balance > 0 ? 'bg-warning/15 text-warning' : 'bg-muted text-muted-foreground'
+                  )}>
+                    <Wallet className="h-4 w-4" />
+                  </span>
+                </div>
+                <p className={cn('mt-2 text-lg font-extrabold leading-tight tracking-tight sm:text-2xl', balance > 0 && 'text-warning')}>${Math.max(0, balance).toLocaleString('es-CO')}</p>
+              </CardContent>
+            </Card>
+            <Card className={cn(
+              'group overflow-hidden hover:shadow-soft-md',
+              pazYSalvo ? 'border-primary/30 bg-primary/[0.04]' : totalDue > 0 ? 'border-destructive/30 bg-destructive/[0.04]' : ''
+            )}>
+              <CardContent className="p-3.5 sm:p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-[11px]">Estado</p>
+                  <span className={cn(
+                    'flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg transition-transform duration-300 group-hover:scale-110',
+                    pazYSalvo ? 'bg-primary/10 text-primary' : totalDue === 0 ? 'bg-muted text-muted-foreground' : 'bg-destructive/10 text-destructive'
+                  )}>
+                    {pazYSalvo ? <CheckCircle className="h-4 w-4" /> : totalDue === 0 ? <Clock className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
+                  </span>
+                </div>
+                <p className={cn(
+                  'mt-2 text-base font-extrabold leading-tight tracking-tight sm:text-xl',
+                  pazYSalvo ? 'text-primary' : totalDue === 0 ? 'text-muted-foreground' : 'text-destructive'
+                )}>
+                  {pazYSalvo ? 'Paz y Salvo' : totalDue === 0 ? 'Sin cargos' : 'Con Deuda'}
+                </p>
+              </CardContent>
+            </Card>
           </div>
         );
       })()}
@@ -454,10 +491,18 @@ export default function GuardianDashboard() {
         const studentCharges = sortedCharges.filter(c => c.student_id === student.id);
         return (
           <Card>
-            <CardHeader><CardTitle className="text-lg sm:text-base">Mis Conceptos Asignados</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg sm:text-base">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><ListChecks className="h-4 w-4" /></span>
+                Mis Conceptos Asignados
+              </CardTitle>
+            </CardHeader>
             <CardContent className="px-4 sm:px-6">
               {studentCharges.length === 0 ? (
-                <p className="text-muted-foreground text-center py-6 text-sm">No hay conceptos asignados aún.</p>
+                <div className="flex flex-col items-center gap-2 py-10 text-center">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground"><ListChecks className="h-6 w-6" /></span>
+                  <p className="text-sm text-muted-foreground">No hay conceptos asignados aún.</p>
+                </div>
               ) : (
                 <div className="overflow-x-auto -mx-4 sm:mx-0">
                   <Table className="text-sm">
@@ -495,10 +540,18 @@ export default function GuardianDashboard() {
         const studentPayments = payments.filter(p => p.student_id === student.id);
         return (
           <Card>
-            <CardHeader><CardTitle className="text-lg sm:text-base">Historial de Pagos Enviados</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg sm:text-base">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><History className="h-4 w-4" /></span>
+                Historial de Pagos Enviados
+              </CardTitle>
+            </CardHeader>
             <CardContent className="px-4 sm:px-6">
               {studentPayments.length === 0 ? (
-                <p className="text-muted-foreground text-center py-6 text-sm">No has enviado comprobantes de pago aún.</p>
+                <div className="flex flex-col items-center gap-2 py-10 text-center">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground"><History className="h-6 w-6" /></span>
+                  <p className="text-sm text-muted-foreground">No has enviado comprobantes de pago aún.</p>
+                </div>
               ) : (
                 <div className="overflow-x-auto -mx-4 sm:mx-0">
                   <Table className="text-sm">
