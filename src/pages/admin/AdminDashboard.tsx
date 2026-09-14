@@ -57,7 +57,7 @@ export default function AdminDashboard() {
       supabase.from('student_charges').select('id', { count: 'exact', head: true }).eq('status', 'vencido'),
       supabase.from('payments').select('*, students(full_name, document_id, document_type), payment_concepts(name)').order('created_at', { ascending: false }).limit(10),
       supabase.from('student_charges').select('amount_due, amount_paid'),
-      supabase.from('payments').select('amount').eq('status', 'pago_revisado'),
+      supabase.from('payments').select('student_id, amount').eq('status', 'pago_revisado'),
       // FIX: incluir payment_concepts dentro de student_charges para tener month/year
       supabase.from('students')
         .select('*, grades(name), teachers(full_name), student_charges(id, amount_due, amount_paid, status, payment_concepts(month, year, name, code)), student_guardians(profiles(full_name, phone))')
@@ -65,6 +65,15 @@ export default function AdminDashboard() {
     ]);
 
     const totalCollected = (approvedPayments.data || []).reduce((sum: number, p: any) => sum + Number(p.amount), 0);
+
+    // Total de pagos aprobados por estudiante, precalculado en UNA sola consulta.
+    // Antes se hacía una consulta por cada estudiante (N+1) dentro del map de abajo,
+    // lo que generaba cientos de peticiones y hacía lentísima la carga del panel.
+    const approvedByStudent = new Map<string, number>();
+    (approvedPayments.data || []).forEach((p: any) => {
+      approvedByStudent.set(p.student_id, (approvedByStudent.get(p.student_id) || 0) + Number(p.amount));
+    });
+
     const totalDueAll = (charges.data || []).reduce((sum: number, c: any) => sum + Number(c.amount_due), 0);
     const totalPaidAll = (charges.data || []).reduce((sum: number, c: any) => sum + Number(c.amount_paid), 0);
 
@@ -79,8 +88,8 @@ export default function AdminDashboard() {
 
     setRecent(r.data || []);
 
-    // Procesar cada estudiante con su estado financiero real
-    const processedStudents = await Promise.all((studentsData.data || []).map(async (st: any) => {
+    // Procesar cada estudiante con su estado financiero real (sin consultas por estudiante)
+    const processedStudents = (studentsData.data || []).map((st: any) => {
       const rawCharges = st.student_charges || [];
 
       // Ordenar cargos por año/mes (enero primero)
@@ -96,15 +105,8 @@ export default function AdminDashboard() {
       const totalDue = sortedCharges.reduce((sum: number, c: any) => sum + Number(c.amount_due), 0);
       const totalPaid = sortedCharges.reduce((sum: number, c: any) => sum + Number(c.amount_paid), 0);
 
-      // Sumar pagos aprobados (pago_revisado) de la tabla payments
-      const { data: pagosAprobados } = await supabase
-        .from('payments')
-        .select('amount, status')
-        .eq('student_id', st.id);
-
-      const pagosAprobadosTotal = (pagosAprobados || [])
-        .filter((p: any) => p.status === 'pago_revisado')
-        .reduce((s: number, p: any) => s + Number(p.amount), 0);
+      // Pagos aprobados de este estudiante (ya precalculados en una sola consulta)
+      const pagosAprobadosTotal = approvedByStudent.get(st.id) || 0;
 
       // Usar el mayor valor entre amount_paid acumulado y pagos aprobados
       const totalPaidFinal = Math.max(totalPaid, pagosAprobadosTotal);
@@ -187,7 +189,7 @@ export default function AdminDashboard() {
         guardianName: guardian?.full_name || '-',
         guardianPhone: guardian?.phone || '-',
       };
-    }));
+    });
 
 
     setAllStudents(processedStudents);

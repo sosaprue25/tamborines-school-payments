@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -5,22 +6,33 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
-import Login from "./pages/Login";
-import Register from "./pages/Register";
-import ForgotPassword from "./pages/ForgotPassword";
-import ResetPassword from "./pages/ResetPassword";
-import GuardianDashboard from "./pages/panel/GuardianDashboard";
-import SubirComprobante from "./pages/panel/SubirComprobante";
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import PagosAdmin from "./pages/admin/PagosAdmin";
-import Estudiantes from "./pages/admin/Estudiantes";
-import Conceptos from "./pages/admin/Conceptos";
-import Profesores from "./pages/admin/Profesores";
-import UsuariosRoles from "./pages/superadmin/UsuariosRoles";
-import Grados from "./pages/superadmin/Grados";
-import NotFound from "./pages/NotFound";
+
+// Carga diferida por ruta (code splitting): la primera carga baja solo lo
+// necesario en vez de todas las páginas juntas → arranque mucho más rápido.
+const Login = lazy(() => import("./pages/Login"));
+const Register = lazy(() => import("./pages/Register"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const GuardianDashboard = lazy(() => import("./pages/panel/GuardianDashboard"));
+const SubirComprobante = lazy(() => import("./pages/panel/SubirComprobante"));
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const PagosAdmin = lazy(() => import("./pages/admin/PagosAdmin"));
+const Estudiantes = lazy(() => import("./pages/admin/Estudiantes"));
+const Conceptos = lazy(() => import("./pages/admin/Conceptos"));
+const Profesores = lazy(() => import("./pages/admin/Profesores"));
+const UsuariosRoles = lazy(() => import("./pages/superadmin/UsuariosRoles"));
+const Grados = lazy(() => import("./pages/superadmin/Grados"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 
 const queryClient = new QueryClient();
+
+function PageLoader() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background">
+      <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+    </div>
+  );
+}
 
 function AuthRedirect() {
   const { user, roles, loading } = useAuth();
@@ -41,6 +53,7 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/" element={<AuthRedirect />} />
             <Route path="/login" element={<Login />} />
@@ -63,6 +76,7 @@ const App = () => (
 
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
         </BrowserRouter>
       </TooltipProvider>
     </AuthProvider>

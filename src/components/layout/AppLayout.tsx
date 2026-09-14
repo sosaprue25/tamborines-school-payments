@@ -12,7 +12,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="mx-auto max-w-7xl">
           <PlanLimitAlert />
         </div>
-        <div key={location.pathname} className="animate-fade-in-up">
+        {/* Solo opacidad (sin transform): un transform en el contenedor rompería
+            el position:fixed de elementos internos como el botón flotante. */}
+        <div key={location.pathname} className="animate-fade-in">
           {children}
         </div>
       </main>
