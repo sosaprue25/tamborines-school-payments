@@ -437,26 +437,38 @@ const loadStudents = async () => {
       return;
     }
 
-    // Validamos por EXTENSIÓN, no por file.type: algunos navegadores (iOS/HEIC,
-    // imágenes de WhatsApp, ciertos gestores de archivos Android, PDFs abiertos
-    // desde otras apps) reportan file.type vacío o no estándar y bloqueaban
-    // archivos válidos. La extensión coincide con el accept del input.
-    const ext = (file.name.split('.').pop() || '').toLowerCase();
-    const mimeByExt: Record<string, string> = {
+    // Aceptamos el archivo si es válido por EXTENSIÓN o por TIPO MIME.
+    // En el celular, al elegir un archivo del gestor/Drive/Descargas el nombre
+    // suele llegar SIN extensión (o genérico) — pero trae file.type; y las
+    // imágenes de WhatsApp/HEIC traen extensión pero file.type vacío. Con
+    // cualquiera de los dos que sea válido, dejamos subir.
+    const extToMime: Record<string, string> = {
       pdf: 'application/pdf',
       jpg: 'image/jpeg',
       jpeg: 'image/jpeg',
       png: 'image/png',
     };
-    if (!mimeByExt[ext]) {
-      toast.error('Solo se permiten archivos PDF, JPG o PNG');
+    const mimeToExt: Record<string, string> = {
+      'application/pdf': 'pdf',
+      'image/jpeg': 'jpg',
+      'image/jpg': 'jpg',
+      'image/png': 'png',
+    };
+
+    const nameExt = (file.name.split('.').pop() || '').toLowerCase();
+    const validByExt = Boolean(extToMime[nameExt]);
+    const validByMime = Boolean(mimeToExt[file.type]);
+
+    if (!validByExt && !validByMime) {
+      toast.error(
+        `Solo se permiten PDF, JPG o PNG. Archivo recibido: "${file.name || 'sin nombre'}" (tipo: ${file.type || 'desconocido'}).`
+      );
       return;
     }
-    // Usamos el file.type solo si es uno de los válidos; si viene vacío o raro,
-    // derivamos el contentType desde la extensión para guardarlo correctamente.
-    const contentType = Object.values(mimeByExt).includes(file.type)
-      ? file.type
-      : mimeByExt[ext];
+
+    // Extensión y contentType robustos: preferimos lo válido que haya.
+    const ext = validByExt ? nameExt : mimeToExt[file.type];
+    const contentType = mimeToExt[file.type] ? file.type : extToMime[nameExt];
 
     setLoading(true);
     try {
