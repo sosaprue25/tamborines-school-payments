@@ -159,6 +159,41 @@ function formatFileSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+// Detecta el tipo REAL del archivo por su firma (magic bytes), sin depender del
+// nombre ni del MIME que reporte el celular. Es la forma más confiable: algunos
+// teléfonos (p. ej. Xiaomi/Redmi, Samsung) entregan la foto sin extensión y sin
+// tipo, y así igual la reconocemos y la dejamos subir.
+async function sniffFileType(file: File): Promise<{ ext: string; contentType: string } | null> {
+  try {
+    const buf = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    // PDF  -> "%PDF"
+    if (buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46)
+      return { ext: 'pdf', contentType: 'application/pdf' };
+    // JPEG -> FF D8 FF
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff)
+      return { ext: 'jpg', contentType: 'image/jpeg' };
+    // PNG  -> 89 50 4E 47
+    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47)
+      return { ext: 'png', contentType: 'image/png' };
+    // GIF  -> "GIF"
+    if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46)
+      return { ext: 'gif', contentType: 'image/gif' };
+    // WEBP -> "RIFF"...."WEBP"
+    if (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
+        buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50)
+      return { ext: 'webp', contentType: 'image/webp' };
+    // HEIC/HEIF (iPhone) -> en los bytes 4-7 "ftyp" y marca heic/heif/mif1/msf1
+    if (buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70) {
+      const brand = String.fromCharCode(buf[8], buf[9], buf[10], buf[11]).toLowerCase();
+      if (brand.startsWith('hei') || brand.startsWith('mif') || brand.startsWith('msf'))
+        return { ext: 'heic', contentType: 'image/heic' };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export default function SubirComprobante() {
   const { user } = useAuth();
   const { isSuperAdmin, roles } = useRoles();
@@ -437,38 +472,40 @@ const loadStudents = async () => {
       return;
     }
 
-    // Aceptamos el archivo si es válido por EXTENSIÓN o por TIPO MIME.
-    // En el celular, al elegir un archivo del gestor/Drive/Descargas el nombre
-    // suele llegar SIN extensión (o genérico) — pero trae file.type; y las
-    // imágenes de WhatsApp/HEIC traen extensión pero file.type vacío. Con
-    // cualquiera de los dos que sea válido, dejamos subir.
-    const extToMime: Record<string, string> = {
-      pdf: 'application/pdf',
-      jpg: 'image/jpeg',
-      jpeg: 'image/jpeg',
-      png: 'image/png',
-    };
-    const mimeToExt: Record<string, string> = {
-      'application/pdf': 'pdf',
-      'image/jpeg': 'jpg',
-      'image/jpg': 'jpg',
-      'image/png': 'png',
-    };
+    // Aceptamos CUALQUIER imagen (incluyendo las del iPhone .heic/.heif y las
+    // de galería .webp) o un PDF. Antes solo se permitían jpg/jpeg/png/pdf, y
+    // por eso en el iPhone fallaba: al TOMAR la foto en el momento el sistema
+    // la entrega como JPEG (sí subía), pero al ELEGIR una foto ya guardada la
+    // entrega como .heic (image/heic) — y quedaba rechazada. Validamos por
+    // tipo MIME o por extensión; con cualquiera de los dos que sirva, subimos.
+    const mimeType = (file.type || '').toLowerCase();
+    // Nombre sin extensión real (algunos gestores/Drive entregan el archivo
+    // sin punto): en ese caso no tomamos la última palabra como "extensión".
+    const hasDot = file.name.includes('.');
+    const nameExt = hasDot ? (file.name.split('.').pop() || '').toLowerCase() : '';
 
-    const nameExt = (file.name.split('.').pop() || '').toLowerCase();
-    const validByExt = Boolean(extToMime[nameExt]);
-    const validByMime = Boolean(mimeToExt[file.type]);
+    // 1º y más confiable: la firma real del archivo (sirve para pantallazos y
+    // fotos del Redmi/Samsung/iPhone aunque lleguen sin nombre ni tipo).
+    const sniffed = await sniffFileType(file);
 
-    if (!validByExt && !validByMime) {
+    const imageExts = ['jpg', 'jpeg', 'png', 'heic', 'heif', 'webp', 'gif', 'bmp', 'tiff', 'tif'];
+    const isPdf = mimeType === 'application/pdf' || nameExt === 'pdf';
+    const isImage = mimeType.startsWith('image/') || imageExts.includes(nameExt);
+
+    if (!sniffed && !isPdf && !isImage) {
       toast.error(
-        `Solo se permiten PDF, JPG o PNG. Archivo recibido: "${file.name || 'sin nombre'}" (tipo: ${file.type || 'desconocido'}).`
+        `Solo se permiten imágenes (JPG, PNG, HEIC…) o PDF. Archivo recibido: "${file.name || 'sin nombre'}" (tipo: ${file.type || 'desconocido'}).`
       );
       return;
     }
 
-    // Extensión y contentType robustos: preferimos lo válido que haya.
-    const ext = validByExt ? nameExt : mimeToExt[file.type];
-    const contentType = mimeToExt[file.type] ? file.type : extToMime[nameExt];
+    // Extensión y contentType: confiamos primero en la firma; si no la hubo,
+    // usamos la extensión del nombre, luego el MIME, y por último jpg/pdf.
+    const mimeSub = (mimeType.split('/')[1] || '').replace('jpeg', 'jpg').replace('x-', '');
+    const ext = sniffed?.ext
+      ?? (nameExt && nameExt.length <= 5 ? nameExt : (isPdf ? 'pdf' : (mimeSub || 'jpg')));
+    const contentType = sniffed?.contentType
+      ?? (mimeType || (isPdf ? 'application/pdf' : 'image/jpeg'));
 
     setLoading(true);
     try {
@@ -731,7 +768,7 @@ const loadStudents = async () => {
                   )}
                   <input
                     type="file"
-                    accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                    accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.heic,.heif,.webp"
                     onChange={e => setFile(e.target.files?.[0] || null)}
                     className="sr-only"
                   />
