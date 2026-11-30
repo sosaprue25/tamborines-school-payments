@@ -466,13 +466,14 @@ const loadStudents = async () => {
     selectedStudentIds.forEach(studentId => {
       let total = 0;
       conceptIds.forEach(conceptId => {
+        const concept = concepts.find(c => c.id === conceptId);
+        // La inscripción NO suma un valor automático: el papá escribe el total y
+        // el excedente sobre las mensualidades se toma como inscripción.
+        if (concept?.concept_type === 'inscripcion') return;
         const charge = charges.find(c => c.concept_id === conceptId && c.student_id === studentId);
         if (charge) {
           total += Math.max(Number(charge.amount_due) - Number(charge.amount_paid || 0), 0);
         } else {
-          // Sin cargo (p. ej. inscripción no cargada): sugerir el valor configurado
-          // del concepto; el papá siempre lo puede ajustar.
-          const concept = concepts.find(c => c.id === conceptId);
           total += Number(concept?.amount || 0);
         }
       });
@@ -561,11 +562,12 @@ const loadStudents = async () => {
         // SIN cargo fijo (p. ej. la inscripción). Así, si el papá paga de más, el
         // excedente sobre las mensualidades se toma como inscripción.
         // Ej: mensualidad 300 y paga 450 -> 300 a la mensualidad, 150 a inscripción.
-        const orderedConceptIds = [...selectedConceptIds].sort((a, b) => {
-          const aSinCargo = studentCharges.some(c => c.concept_id === a) ? 0 : 1;
-          const bSinCargo = studentCharges.some(c => c.concept_id === b) ? 0 : 1;
-          return aSinCargo - bSinCargo;
-        });
+        const rankConcept = (id: string) => {
+          const c = concepts.find(x => x.id === id);
+          if (c?.concept_type === 'inscripcion') return 2; // la inscripción, siempre al final
+          return studentCharges.some(ch => ch.concept_id === id) ? 0 : 1;
+        };
+        const orderedConceptIds = [...selectedConceptIds].sort((a, b) => rankConcept(a) - rankConcept(b));
 
         let remainingAmount = totalStudentPayment;
 
@@ -710,12 +712,15 @@ const loadStudents = async () => {
       if (p.status === 'pago_guardado' || p.status === 'procesando_pago') pendingReview = true;
     }
     const remaining = Math.max(dueFromCharges - approved, 0);
+    // La INSCRIPCIÓN nunca muestra un valor fijo: el papá escribe cuánto pagó.
+    if (c.concept_type === 'inscripcion') {
+      if ((hasCharge || approved > 0) && remaining === 0) return { kind: 'pagado', remaining: 0 };
+      if (pendingReview) return { kind: 'revision', remaining: 0 };
+      return { kind: 'falta', remaining: 0 };
+    }
     if ((hasCharge || approved > 0) && remaining === 0) return { kind: 'pagado', remaining: 0 };
     if (pendingReview) return { kind: 'revision', remaining };
     if (hasCharge && remaining > 0) return { kind: 'falta', remaining };
-    // Sin cargo asociado: la INSCRIPCIÓN igual se puede elegir y se muestra con su
-    // valor configurado (para que el papá ponga/confirme el valor de inscripción).
-    if (c.concept_type === 'inscripcion') return { kind: 'falta', remaining: Number(c.amount || 0) };
     return { kind: 'otro', remaining: 0 };
   };
 
