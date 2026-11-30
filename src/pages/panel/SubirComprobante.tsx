@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Upload, ArrowLeft, Clock, CheckCircle2, GraduationCap, Camera, Calendar, Check } from 'lucide-react';
+import { Upload, ArrowLeft, Clock, CheckCircle2, GraduationCap, Camera, Calendar, Check, Search, X } from 'lucide-react';
 import { DataAuthorizationModal } from '@/components/DataAuthorizationModal';
 import type { Student, PaymentConcept } from '@/lib/types';
 import logoTamborines from '@/assets/logo-tamborines.jpg';
@@ -209,6 +209,7 @@ export default function SubirComprobante() {
   const [selectedConceptIds, setSelectedConceptIds] = useState<string[]>([]);
   const [studentPaymentAmounts, setStudentPaymentAmounts] = useState<Record<string, number>>({});
   const [showConsentModal, setShowConsentModal] = useState(false);
+  const [studentQuery, setStudentQuery] = useState('');
 
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<PaymentUploadInput>({
     resolver: zodResolver(paymentUploadSchema),
@@ -678,30 +679,85 @@ const loadStudents = async () => {
                   <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-extrabold">1</span>
                   <Label className="text-base font-bold">¿De quién es el pago?</Label>
                 </div>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {students.map(s => {
-                    const active = selectedStudentIds.includes(s.id);
-                    return (
-                      <button
-                        type="button"
-                        key={s.id}
-                        onClick={() => handleStudentChange(active ? selectedStudentIds.filter(id => id !== s.id) : [...selectedStudentIds, s.id])}
-                        className={`flex items-center gap-3 rounded-2xl border-2 p-4 text-left transition-all ${
-                          active ? 'border-primary bg-primary/10 shadow-soft-sm' : 'border-border bg-background hover:border-primary/40 hover:bg-muted/40'
-                        }`}
-                      >
-                        <span className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl ${active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
-                          <GraduationCap className="h-6 w-6" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-bold text-sm">{s.full_name}</span>
-                          <span className="block truncate text-xs text-muted-foreground">Doc: {s.document_id}</span>
-                        </span>
-                        {active && <Check className="h-5 w-5 flex-shrink-0 text-primary" />}
-                      </button>
-                    );
-                  })}
+
+                {/* Estudiantes ya elegidos (chips) */}
+                {selectedStudentIds.length > 0 && (
+                  <div className="mb-3 flex flex-wrap gap-2">
+                    {students.filter(s => selectedStudentIds.includes(s.id)).map(s => (
+                      <span key={s.id} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-sm font-bold text-primary-foreground shadow-soft-sm">
+                        <GraduationCap className="h-4 w-4 flex-shrink-0" />
+                        <span className="max-w-[160px] truncate">{s.full_name}</span>
+                        <button
+                          type="button"
+                          aria-label={`Quitar a ${s.full_name}`}
+                          onClick={() => handleStudentChange(selectedStudentIds.filter(id => id !== s.id))}
+                          className="ml-0.5 rounded-full p-0.5 transition-colors hover:bg-white/25"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Buscador escribible: el papá escribe el nombre y aparece */}
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={studentQuery}
+                    onChange={e => setStudentQuery(e.target.value)}
+                    placeholder="Escribe el nombre de tu hijo/a para buscarlo..."
+                    className="h-14 rounded-2xl border-2 pl-11 text-base"
+                    autoComplete="off"
+                  />
                 </div>
+
+                {/* Resultados del buscador */}
+                {(() => {
+                  const q = studentQuery.trim().toLowerCase();
+                  const many = students.length > 8;
+                  const list = q
+                    ? students.filter(s =>
+                        s.full_name.toLowerCase().includes(q) ||
+                        (s.document_id || '').toLowerCase().includes(q))
+                    : (many ? [] : students);
+
+                  if (!q && many) {
+                    return <p className="mt-3 rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">Empieza a escribir el nombre y aparecerá aquí 👆</p>;
+                  }
+                  if (q && list.length === 0) {
+                    return <p className="mt-3 rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">No encontramos a nadie con “{studentQuery}”. Revisa cómo se escribe el nombre.</p>;
+                  }
+                  return (
+                    <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      {list.map(s => {
+                        const active = selectedStudentIds.includes(s.id);
+                        return (
+                          <button
+                            type="button"
+                            key={s.id}
+                            onClick={() => {
+                              handleStudentChange(active ? selectedStudentIds.filter(id => id !== s.id) : [...selectedStudentIds, s.id]);
+                              setStudentQuery('');
+                            }}
+                            className={`flex items-center gap-3 rounded-2xl border-2 p-4 text-left transition-all ${
+                              active ? 'border-primary bg-primary/10 shadow-soft-sm' : 'border-border bg-background hover:border-primary/40 hover:bg-muted/40'
+                            }`}
+                          >
+                            <span className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl ${active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
+                              <GraduationCap className="h-6 w-6" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-bold text-sm">{s.full_name}</span>
+                              <span className="block truncate text-xs text-muted-foreground">Doc: {s.document_id}</span>
+                            </span>
+                            {active && <Check className="h-5 w-5 flex-shrink-0 text-primary" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
                 {errors.student_id?.message && <p className="mt-2 text-sm text-destructive">{errors.student_id.message}</p>}
               </div>
 
