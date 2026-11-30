@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { ShieldCheck, Receipt, BellRing, ArrowRight } from 'lucide-react';
+import { ShieldCheck, Receipt, BellRing, ArrowRight, Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import logoTamborines from '@/assets/logo-tamborines.jpg';
 
 export default function Login() {
@@ -114,32 +114,34 @@ export default function Login() {
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
             <div>
-              <Label htmlFor="email">Correo electrónico</Label>
-              <Input id="email" type="email" placeholder="tu@correo.com" {...register('email')} className="mt-1.5" />
+              <Label htmlFor="email" className="text-sm font-semibold">Correo electrónico</Label>
+              <div className="relative mt-1.5">
+                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+                <Input id="email" type="email" placeholder="tu@correo.com" {...register('email')} className="h-12 rounded-xl pl-11 text-base" />
+              </div>
               {errors.email && <p className="mt-1 text-sm text-destructive">{errors.email.message}</p>}
             </div>
-            <div className="relative">
-              <Label htmlFor="password">Contraseña</Label>
-              <Input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                placeholder="••••••"
-                {...register('password')}
-                className="mt-1.5 pr-11"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-3 top-9 text-muted-foreground transition-colors hover:text-foreground focus:outline-none"
-                tabIndex={-1}
-                aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-              >
-                {showPassword ? (
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-5 0-9-4.03-9-9 0-1.13.21-2.21.6-3.2M3.6 6.8A9.97 9.97 0 0112 5c5 0 9 4.03 9 9 0 1.13-.21 2.21-.6 3.2M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                ) : (
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3l18 18M9.88 9.88A3 3 0 0012 15a3 3 0 002.12-5.12M6.1 6.1A9.97 9.97 0 005 12c0 5 4.03 9 9 9 1.13 0 2.21-.21 3.2-.6M17.9 17.9A9.97 9.97 0 0019 12c0-5-4.03-9-9-9-1.13 0-2.21.21-3.2.6" /></svg>
-                )}
-              </button>
+            <div>
+              <Label htmlFor="password" className="text-sm font-semibold">Contraseña</Label>
+              <div className="relative mt-1.5">
+                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="••••••"
+                  {...register('password')}
+                  className="h-12 rounded-xl pl-11 pr-11 text-base"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground focus:outline-none"
+                  tabIndex={-1}
+                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                >
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
+              </div>
               {errors.password && <p className="mt-1 text-sm text-destructive">{errors.password.message}</p>}
             </div>
             <div className="flex justify-end">
@@ -147,7 +149,7 @@ export default function Login() {
                 ¿Olvidaste tu contraseña?
               </Link>
             </div>
-            <Button type="submit" size="lg" className="group w-full" disabled={loading}>
+            <Button type="submit" size="lg" className="group h-12 w-full rounded-xl text-base font-bold" disabled={loading}>
               {loading ? 'Ingresando...' : (
                 <>
                   Iniciar Sesión

@@ -464,11 +464,18 @@ const loadStudents = async () => {
     // (lo que debe menos lo ya abonado), no el valor completo del mes.
     const amounts: Record<string, number> = {};
     selectedStudentIds.forEach(studentId => {
-      const studentCharges = charges.filter(c => conceptIds.includes(c.concept_id) && c.student_id === studentId);
-      const total = studentCharges.reduce(
-        (sum, c) => sum + Math.max(Number(c.amount_due) - Number(c.amount_paid || 0), 0),
-        0,
-      );
+      let total = 0;
+      conceptIds.forEach(conceptId => {
+        const charge = charges.find(c => c.concept_id === conceptId && c.student_id === studentId);
+        if (charge) {
+          total += Math.max(Number(charge.amount_due) - Number(charge.amount_paid || 0), 0);
+        } else {
+          // Sin cargo (p. ej. inscripción no cargada): sugerir el valor configurado
+          // del concepto; el papá siempre lo puede ajustar.
+          const concept = concepts.find(c => c.id === conceptId);
+          total += Number(concept?.amount || 0);
+        }
+      });
       amounts[studentId] = total;
     });
     
@@ -697,6 +704,9 @@ const loadStudents = async () => {
     if ((hasCharge || approved > 0) && remaining === 0) return { kind: 'pagado', remaining: 0 };
     if (pendingReview) return { kind: 'revision', remaining };
     if (hasCharge && remaining > 0) return { kind: 'falta', remaining };
+    // Sin cargo asociado: la INSCRIPCIÓN igual se puede elegir y se muestra con su
+    // valor configurado (para que el papá ponga/confirme el valor de inscripción).
+    if (c.concept_type === 'inscripcion') return { kind: 'falta', remaining: Number(c.amount || 0) };
     return { kind: 'otro', remaining: 0 };
   };
 
@@ -785,7 +795,7 @@ const loadStudents = async () => {
                     : (many ? [] : students);
 
                   if (!q && many) {
-                    return <p className="mt-3 rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">Empieza a escribir el nombre y aparecerá aquí 👆</p>;
+                    return <p className="mt-3 rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">Empieza a escribir el nombre y aparecerá aquí.</p>;
                   }
                   if (q && list.length === 0) {
                     return <p className="mt-3 rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">No encontramos a nadie con “{studentQuery}”. Revisa cómo se escribe el nombre.</p>;
@@ -830,7 +840,7 @@ const loadStudents = async () => {
                   <Label className="text-base font-bold">¿Qué mes estás pagando?</Label>
                 </div>
                 {selectedStudentIds.length === 0 ? (
-                  <p className="rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">Primero elige a tu hijo/a arriba 👆</p>
+                  <p className="rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">Primero elige a tu hijo/a.</p>
                 ) : (
                   (() => {
                     const groups: Record<ConceptKind, PaymentConcept[]> = { falta: [], revision: [], pagado: [], otro: [] };
@@ -852,24 +862,26 @@ const loadStudents = async () => {
                           key={c.id}
                           onClick={() => handleConceptsChange(active ? selectedConceptIds.filter(id => id !== c.id) : [...selectedConceptIds, c.id])}
                           className={`flex flex-col gap-1 rounded-2xl border-2 p-3.5 text-left transition-all ${
-                            active
-                              ? 'border-primary bg-primary/10 shadow-soft-sm'
-                              : highlight
-                                ? 'border-primary/40 bg-background hover:border-primary hover:bg-primary/5'
-                                : 'border-border bg-background hover:border-primary/40 hover:bg-muted/40'
+                            highlight
+                              ? (active
+                                  ? 'border-warning bg-warning/15 shadow-soft-sm'
+                                  : 'border-warning/40 bg-warning/5 hover:border-warning hover:bg-warning/10')
+                              : (active
+                                  ? 'border-primary bg-primary/10 shadow-soft-sm'
+                                  : 'border-border bg-background hover:border-primary/40 hover:bg-muted/40')
                           }`}
                         >
                           <span className="flex items-center justify-between gap-2">
                             <span className="flex items-center gap-2">
-                              <Calendar className={`h-4 w-4 flex-shrink-0 ${active ? 'text-primary' : 'text-muted-foreground'}`} />
+                              <Calendar className={`h-4 w-4 flex-shrink-0 ${highlight ? 'text-warning' : active ? 'text-primary' : 'text-muted-foreground'}`} />
                               <span className="text-sm font-bold leading-tight">{short}</span>
                             </span>
-                            {active && <Check className="h-5 w-5 flex-shrink-0 text-primary" />}
+                            {active && <Check className={`h-5 w-5 flex-shrink-0 ${highlight ? 'text-warning' : 'text-primary'}`} />}
                           </span>
                           {(sub || (highlight && st.remaining > 0)) && (
                             <span className="flex items-center gap-2 pl-6">
                               {sub && <span className="text-[11px] text-muted-foreground">{sub}</span>}
-                              {highlight && st.remaining > 0 && <span className="ml-auto text-xs font-extrabold text-primary">{money(st.remaining)}</span>}
+                              {highlight && st.remaining > 0 && <span className="ml-auto text-xs font-extrabold text-warning">{money(st.remaining)}</span>}
                             </span>
                           )}
                         </button>
@@ -884,16 +896,16 @@ const loadStudents = async () => {
                         <div
                           key={c.id}
                           className={`flex flex-col gap-1 rounded-2xl border-2 p-3.5 ${
-                            isPaid ? 'border-primary/30 bg-primary/5' : 'border-warning/40 bg-warning/5'
+                            isPaid ? 'border-primary/30 bg-primary/5' : 'border-border bg-muted/40'
                           }`}
                         >
                           <span className="flex items-center gap-2">
-                            {isPaid ? <CheckCircle2 className="h-4 w-4 flex-shrink-0 text-primary" /> : <Clock className="h-4 w-4 flex-shrink-0 text-warning" />}
+                            {isPaid ? <CheckCircle2 className="h-4 w-4 flex-shrink-0 text-primary" /> : <Clock className="h-4 w-4 flex-shrink-0 text-muted-foreground" />}
                             <span className="text-sm font-bold leading-tight text-foreground">{short}</span>
                           </span>
                           <span className="flex items-center gap-2 pl-6">
                             {sub && <span className="text-[11px] text-muted-foreground">{sub}</span>}
-                            <span className={`ml-auto text-[11px] font-bold ${isPaid ? 'text-primary' : 'text-warning'}`}>{isPaid ? '✓ Pagado' : '⏳ En revisión'}</span>
+                            <span className={`ml-auto text-[11px] font-bold ${isPaid ? 'text-primary' : 'text-muted-foreground'}`}>{isPaid ? 'Pagado' : 'En revisión'}</span>
                           </span>
                         </div>
                       );
@@ -905,13 +917,13 @@ const loadStudents = async () => {
                       <div className="space-y-4">
                         {/* Resumen inteligente: qué le falta / si está al día */}
                         {groups.falta.length > 0 ? (
-                          <p className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-2.5 text-sm font-semibold text-foreground">
-                            Te {groups.falta.length === 1 ? 'falta' : 'faltan'} <span className="text-primary">{groups.falta.length}</span> {groups.falta.length === 1 ? 'mes' : 'meses'} por pagar. Toca el que vas a pagar 👇
+                          <p className="rounded-xl border border-warning/30 bg-warning/10 px-4 py-2.5 text-sm font-semibold text-foreground">
+                            Te {groups.falta.length === 1 ? 'falta' : 'faltan'} <span className="font-extrabold text-warning">{groups.falta.length}</span> {groups.falta.length === 1 ? 'mes' : 'meses'} por pagar. Toca el que vas a pagar.
                           </p>
                         ) : nothingPending ? (
-                          <p className="rounded-xl border border-primary/20 bg-primary/10 px-4 py-2.5 text-sm font-bold text-primary">🎉 ¡Estás al día! No tienes meses pendientes.</p>
+                          <p className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/10 px-4 py-2.5 text-sm font-bold text-primary"><CheckCircle2 className="h-4 w-4 flex-shrink-0" /> ¡Estás al día! No tienes meses pendientes.</p>
                         ) : (
-                          <p className="rounded-xl border border-warning/30 bg-warning/10 px-4 py-2.5 text-sm font-semibold text-foreground">Tus pagos están en revisión. Te avisaremos cuando los aprueben.</p>
+                          <p className="rounded-xl border border-border bg-muted/40 px-4 py-2.5 text-sm font-semibold text-foreground">Tus pagos están en revisión. Te avisaremos cuando los aprueben.</p>
                         )}
 
                         {groups.falta.length > 0 && (
@@ -930,7 +942,7 @@ const loadStudents = async () => {
 
                         {groups.pagado.length > 0 && (
                           <div>
-                            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">Ya pagados ✓</p>
+                            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">Ya pagados</p>
                             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">{groups.pagado.map(c => LockedCard(c, 'pagado'))}</div>
                           </div>
                         )}
@@ -984,7 +996,11 @@ const loadStudents = async () => {
                     <span className="text-sm font-bold">Total a registrar</span>
                     <span className="text-xl font-extrabold text-primary">${Object.values(studentPaymentAmounts).reduce((a, b) => a + b, 0).toLocaleString('es-CO')}</span>
                   </div>
-                  <p className="mt-2 text-xs text-muted-foreground">Si el valor no es correcto, tócalo y cámbialo.</p>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {selectedStudentIds.some(id => !studentPaymentAmounts[id] || studentPaymentAmounts[id] <= 0)
+                      ? 'Escribe el valor que pagaste tocando el campo (por ejemplo, el valor de la inscripción).'
+                      : 'Si el valor no es correcto, tócalo y cámbialo.'}
+                  </p>
                 </div>
               )}
 
@@ -996,18 +1012,18 @@ const loadStudents = async () => {
                 </div>
                 <label
                   className={`flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-4 py-8 text-center transition-all duration-200 ${
-                    file ? 'border-primary bg-primary/10' : 'border-primary/40 bg-primary/5 hover:border-primary hover:bg-primary/10'
+                    file ? 'border-primary bg-primary/15' : 'border-border bg-muted/30 hover:border-primary/50 hover:bg-muted/50'
                   }`}
                 >
                   <span
                     className={`flex h-16 w-16 items-center justify-center rounded-2xl transition-colors ${
-                      file ? 'bg-primary text-primary-foreground' : 'bg-primary/15 text-primary'
+                      file ? 'bg-primary text-primary-foreground shadow-soft-md' : 'bg-muted text-muted-foreground'
                     }`}
                   >
                     {file ? <CheckCircle2 className="h-8 w-8" /> : <Camera className="h-8 w-8" />}
                   </span>
                   {file ? (
-                    <span className="text-base font-bold text-primary">¡Foto lista! Toca para cambiarla</span>
+                    <span className="text-base font-extrabold text-primary">¡Foto lista! Toca para cambiarla</span>
                   ) : (
                     <>
                       <span className="text-base font-bold text-foreground">Toca aquí para tomar o elegir la foto</span>
@@ -1030,7 +1046,8 @@ const loadStudents = async () => {
                 )}
               </div>
 
-              {/* Opcional: tipo de pago y nota (plegable, para no asustar) */}
+              {/* Opcional: tipo de pago y nota. Los papás NO la ven (solo admin). */}
+              {(isSuperAdmin || roles.includes('admin')) && (
               <details className="rounded-xl border border-border bg-muted/30 px-4 py-3">
                 <summary className="cursor-pointer text-sm font-semibold text-muted-foreground">Opciones avanzadas (normalmente no las necesitas)</summary>
                 <div className="mt-3 space-y-3">
@@ -1052,6 +1069,7 @@ const loadStudents = async () => {
                   </div>
                 </div>
               </details>
+              )}
 
               {/* Botón de envío grande */}
               <Button type="submit" className="w-full rounded-2xl py-4 text-lg font-extrabold h-auto shadow-soft-md" disabled={loading}>
