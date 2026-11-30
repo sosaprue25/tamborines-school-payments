@@ -554,27 +554,36 @@ const loadStudents = async () => {
           c => c.student_id === studentId && selectedConceptIds.includes(c.concept_id)
         );
         
-        // Distribuir el monto total entre los conceptos seleccionados
+        // Distribuir el monto total entre los conceptos seleccionados.
         const paymentDistribution: Record<string, number> = {};
-        
-        // Ordenar los conceptos seleccionados en el orden que fueron escogidos
-        const orderedConceptIds = selectedConceptIds;
-        
+
+        // Orden: primero las mensualidades (con cargo) y de ÚLTIMO los conceptos
+        // SIN cargo fijo (p. ej. la inscripción). Así, si el papá paga de más, el
+        // excedente sobre las mensualidades se toma como inscripción.
+        // Ej: mensualidad 300 y paga 450 -> 300 a la mensualidad, 150 a inscripción.
+        const orderedConceptIds = [...selectedConceptIds].sort((a, b) => {
+          const aSinCargo = studentCharges.some(c => c.concept_id === a) ? 0 : 1;
+          const bSinCargo = studentCharges.some(c => c.concept_id === b) ? 0 : 1;
+          return aSinCargo - bSinCargo;
+        });
+
         let remainingAmount = totalStudentPayment;
-        
+
         for (let i = 0; i < orderedConceptIds.length; i++) {
           const conceptId = orderedConceptIds[i];
           const isLastConcept = i === orderedConceptIds.length - 1;
-          
-          // Obtener el monto owed para este concepto
+
+          // Saldo real pendiente de este concepto (lo que debe menos lo abonado)
           const chargeForConcept = studentCharges.find(c => c.concept_id === conceptId);
-          const amountDue = chargeForConcept ? Number(chargeForConcept.amount_due) : 0;
-          
+          const amountDue = chargeForConcept
+            ? Math.max(Number(chargeForConcept.amount_due) - Number(chargeForConcept.amount_paid || 0), 0)
+            : 0;
+
           if (isLastConcept) {
             // En el último concepto, asignar todo lo que queda
             paymentDistribution[conceptId] = remainingAmount;
           } else {
-            // En los demás, asignar hasta el monto owed
+            // En los demás, asignar hasta el saldo pendiente
             const amountToAssign = Math.min(remainingAmount, amountDue);
             paymentDistribution[conceptId] = amountToAssign;
             remainingAmount -= amountToAssign;
@@ -996,11 +1005,13 @@ const loadStudents = async () => {
                     <span className="text-sm font-bold">Total a registrar</span>
                     <span className="text-xl font-extrabold text-primary">${Object.values(studentPaymentAmounts).reduce((a, b) => a + b, 0).toLocaleString('es-CO')}</span>
                   </div>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {selectedStudentIds.some(id => !studentPaymentAmounts[id] || studentPaymentAmounts[id] <= 0)
-                      ? 'Escribe el valor que pagaste tocando el campo (por ejemplo, el valor de la inscripción).'
-                      : 'Si el valor no es correcto, tócalo y cámbialo.'}
-                  </p>
+                  {selectedConceptIds.some(id => concepts.find(c => c.id === id)?.concept_type === 'inscripcion') ? (
+                    <p className="mt-2 rounded-lg bg-warning/10 px-3 py-2 text-xs text-foreground">
+                      La <strong>inscripción</strong> no tiene un valor fijo: escribe el <strong>total</strong> que pagaste y lo que sobre por encima de las mensualidades se tomará como inscripción.
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-xs text-muted-foreground">Si el valor no es correcto, tócalo y cámbialo.</p>
+                  )}
                 </div>
               )}
 
@@ -1046,9 +1057,9 @@ const loadStudents = async () => {
                 )}
               </div>
 
-              {/* Opcional: tipo de pago y nota. Los papás NO la ven (solo admin). */}
-              {(isSuperAdmin || roles.includes('admin')) && (
-              <details className="rounded-xl border border-border bg-muted/30 px-4 py-3">
+              {/* Opcional: tipo de pago y nota. Se deja en el código pero OCULTA
+                  para todos los usuarios (el tipo de pago queda por defecto). */}
+              <details hidden className="rounded-xl border border-border bg-muted/30 px-4 py-3">
                 <summary className="cursor-pointer text-sm font-semibold text-muted-foreground">Opciones avanzadas (normalmente no las necesitas)</summary>
                 <div className="mt-3 space-y-3">
                   <div>
@@ -1069,7 +1080,6 @@ const loadStudents = async () => {
                   </div>
                 </div>
               </details>
-              )}
 
               {/* Botón de envío grande */}
               <Button type="submit" className="w-full rounded-2xl py-4 text-lg font-extrabold h-auto shadow-soft-md" disabled={loading}>
