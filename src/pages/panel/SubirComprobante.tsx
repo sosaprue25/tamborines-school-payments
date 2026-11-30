@@ -210,6 +210,7 @@ export default function SubirComprobante() {
   const [studentPaymentAmounts, setStudentPaymentAmounts] = useState<Record<string, number>>({});
   const [showConsentModal, setShowConsentModal] = useState(false);
   const [studentQuery, setStudentQuery] = useState('');
+  const [studentPayments, setStudentPayments] = useState<any[]>([]);
 
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<PaymentUploadInput>({
     resolver: zodResolver(paymentUploadSchema),
@@ -420,21 +421,35 @@ const loadStudents = async () => {
   const handleStudentChange = async (studentIds: string[]) => {
     setSelectedStudentIds(studentIds);
     setValue('student_id', studentIds.length > 0 ? studentIds[0] : '');
+    // Al cambiar de estudiante, reiniciamos los meses elegidos y los montos para
+    // que el "inteligente" (ya pagados / falta pagar) se recalcule desde cero.
     setStudentPaymentAmounts({});
-    
+    setSelectedConceptIds([]);
+    setValue('concept_id', '');
+    setValue('amount', 0);
+
     if (studentIds.length === 0) {
       setCharges([]);
+      setStudentPayments([]);
       return;
     }
-    
-    // Load charges for all selected students
+
+    // Cargar cargos (lo que deben) y pagos (lo que ya enviaron / les aprobaron)
+    // de todos los estudiantes seleccionados, para saber qué meses ya están al día.
     try {
-      const { data } = await supabase
-        .from('student_charges')
-        .select('*, payment_concepts(name)')
-        .in('student_id', studentIds);
-      
-      setCharges(data || []);
+      const [{ data: chargeData }, { data: payData }] = await Promise.all([
+        supabase
+          .from('student_charges')
+          .select('*, payment_concepts(name)')
+          .in('student_id', studentIds),
+        supabase
+          .from('payments')
+          .select('concept_id, student_id, amount, status')
+          .in('student_id', studentIds),
+      ]);
+
+      setCharges(chargeData || []);
+      setStudentPayments(payData || []);
     } catch (error) {
       console.error('Error loading charges:', error);
     }
@@ -445,11 +460,15 @@ const loadStudents = async () => {
   const handleConceptsChange = (conceptIds: string[]) => {
     setSelectedConceptIds(conceptIds);
     
-    // Calcular monto sugerido para cada estudiante
+    // Calcular monto sugerido para cada estudiante: solo lo que FALTA por pagar
+    // (lo que debe menos lo ya abonado), no el valor completo del mes.
     const amounts: Record<string, number> = {};
     selectedStudentIds.forEach(studentId => {
       const studentCharges = charges.filter(c => conceptIds.includes(c.concept_id) && c.student_id === studentId);
-      const total = studentCharges.reduce((sum, c) => sum + Number(c.amount_due), 0);
+      const total = studentCharges.reduce(
+        (sum, c) => sum + Math.max(Number(c.amount_due) - Number(c.amount_paid || 0), 0),
+        0,
+      );
       amounts[studentId] = total;
     });
     
@@ -640,6 +659,49 @@ const loadStudents = async () => {
 
   const canSeePaymentButton = user?.email === 'ldanielahb@gmail.com' || isSuperAdmin || roles.includes('admin') ;
 
+  // ---- "Inteligencia" del paso 2: nombres legibles + estado de cada mes ----
+  const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
+  // Nombre corto y legible del concepto (para que NO se corte en el celular)
+  const conceptLabel = (c: PaymentConcept): { short: string; sub: string } => {
+    if (c.month && c.month >= 1 && c.month <= 12) return { short: MESES[c.month - 1], sub: c.year ? String(c.year) : '' };
+    if (c.concept_type === 'inscripcion') return { short: 'Inscripción', sub: c.year ? String(c.year) : '' };
+    const cleaned = c.name.replace(/^mensualidad\s*/i, '').trim();
+    return { short: cleaned || c.name, sub: '' };
+  };
+
+  // Estado de un mes/concepto para los estudiantes seleccionados:
+  //  - 'pagado'   -> ya está al día (no se puede volver a elegir)
+  //  - 'revision' -> ya enviaron un comprobante y está en revisión (no reelegir)
+  //  - 'falta'    -> todavía lo deben (se resalta y se puede elegir)
+  //  - 'otro'     -> sin cargo asociado (disponible, por si acaso)
+  type ConceptKind = 'pagado' | 'revision' | 'falta' | 'otro';
+  const conceptState = (c: PaymentConcept): { kind: ConceptKind; remaining: number } => {
+    let hasCharge = false;
+    let dueFromCharges = 0;
+    for (const sid of selectedStudentIds) {
+      const ch = charges.find(x => x.student_id === sid && x.concept_id === c.id);
+      if (ch) {
+        hasCharge = true;
+        dueFromCharges += Math.max(Number(ch.amount_due) - Number(ch.amount_paid || 0), 0);
+      }
+    }
+    let approved = 0;
+    let pendingReview = false;
+    for (const p of studentPayments) {
+      if (p.concept_id !== c.id || !selectedStudentIds.includes(p.student_id)) continue;
+      if (p.status === 'pago_revisado') approved += Number(p.amount);
+      if (p.status === 'pago_guardado' || p.status === 'procesando_pago') pendingReview = true;
+    }
+    const remaining = Math.max(dueFromCharges - approved, 0);
+    if ((hasCharge || approved > 0) && remaining === 0) return { kind: 'pagado', remaining: 0 };
+    if (pendingReview) return { kind: 'revision', remaining };
+    if (hasCharge && remaining > 0) return { kind: 'falta', remaining };
+    return { kind: 'otro', remaining: 0 };
+  };
+
+  const money = (n: number) => `$${Math.round(n).toLocaleString('es-CO')}`;
+
   const handleInvalidSubmit = (formErrors: FieldErrors<PaymentUploadInput>) => {
     const issues = getMissingSubmissionIssues(formErrors);
     if (issues.length > 0) {
@@ -770,27 +832,118 @@ const loadStudents = async () => {
                 {selectedStudentIds.length === 0 ? (
                   <p className="rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">Primero elige a tu hijo/a arriba 👆</p>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                    {concepts.map(c => {
+                  (() => {
+                    const groups: Record<ConceptKind, PaymentConcept[]> = { falta: [], revision: [], pagado: [], otro: [] };
+                    const stateById: Record<string, { kind: ConceptKind; remaining: number }> = {};
+                    concepts.forEach(c => {
+                      const st = conceptState(c);
+                      stateById[c.id] = st;
+                      groups[st.kind].push(c);
+                    });
+
+                    // Tarjeta de un mes que SÍ se puede elegir (falta pagar u "otro")
+                    const SelectableCard = (c: PaymentConcept, highlight: boolean) => {
                       const active = selectedConceptIds.includes(c.id);
+                      const { short, sub } = conceptLabel(c);
+                      const st = stateById[c.id];
                       return (
                         <button
                           type="button"
                           key={c.id}
                           onClick={() => handleConceptsChange(active ? selectedConceptIds.filter(id => id !== c.id) : [...selectedConceptIds, c.id])}
-                          className={`flex items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-3 text-left transition-all ${
-                            active ? 'border-primary bg-primary/10 shadow-soft-sm' : 'border-border bg-background hover:border-primary/40 hover:bg-muted/40'
+                          className={`flex flex-col gap-1 rounded-2xl border-2 p-3.5 text-left transition-all ${
+                            active
+                              ? 'border-primary bg-primary/10 shadow-soft-sm'
+                              : highlight
+                                ? 'border-primary/40 bg-background hover:border-primary hover:bg-primary/5'
+                                : 'border-border bg-background hover:border-primary/40 hover:bg-muted/40'
                           }`}
                         >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <Calendar className={`h-4 w-4 flex-shrink-0 ${active ? 'text-primary' : 'text-muted-foreground'}`} />
-                            <span className="truncate text-sm font-semibold">{c.name}</span>
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="flex items-center gap-2">
+                              <Calendar className={`h-4 w-4 flex-shrink-0 ${active ? 'text-primary' : 'text-muted-foreground'}`} />
+                              <span className="text-sm font-bold leading-tight">{short}</span>
+                            </span>
+                            {active && <Check className="h-5 w-5 flex-shrink-0 text-primary" />}
                           </span>
-                          {active && <Check className="h-4 w-4 flex-shrink-0 text-primary" />}
+                          {(sub || (highlight && st.remaining > 0)) && (
+                            <span className="flex items-center gap-2 pl-6">
+                              {sub && <span className="text-[11px] text-muted-foreground">{sub}</span>}
+                              {highlight && st.remaining > 0 && <span className="ml-auto text-xs font-extrabold text-primary">{money(st.remaining)}</span>}
+                            </span>
+                          )}
                         </button>
                       );
-                    })}
-                  </div>
+                    };
+
+                    // Tarjeta bloqueada: ya pagado o en revisión (no se puede reelegir)
+                    const LockedCard = (c: PaymentConcept, kind: 'pagado' | 'revision') => {
+                      const { short, sub } = conceptLabel(c);
+                      const isPaid = kind === 'pagado';
+                      return (
+                        <div
+                          key={c.id}
+                          className={`flex flex-col gap-1 rounded-2xl border-2 p-3.5 ${
+                            isPaid ? 'border-primary/30 bg-primary/5' : 'border-warning/40 bg-warning/5'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            {isPaid ? <CheckCircle2 className="h-4 w-4 flex-shrink-0 text-primary" /> : <Clock className="h-4 w-4 flex-shrink-0 text-warning" />}
+                            <span className="text-sm font-bold leading-tight text-foreground">{short}</span>
+                          </span>
+                          <span className="flex items-center gap-2 pl-6">
+                            {sub && <span className="text-[11px] text-muted-foreground">{sub}</span>}
+                            <span className={`ml-auto text-[11px] font-bold ${isPaid ? 'text-primary' : 'text-warning'}`}>{isPaid ? '✓ Pagado' : '⏳ En revisión'}</span>
+                          </span>
+                        </div>
+                      );
+                    };
+
+                    const nothingPending = groups.falta.length === 0 && groups.otro.length === 0;
+
+                    return (
+                      <div className="space-y-4">
+                        {/* Resumen inteligente: qué le falta / si está al día */}
+                        {groups.falta.length > 0 ? (
+                          <p className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-2.5 text-sm font-semibold text-foreground">
+                            Te {groups.falta.length === 1 ? 'falta' : 'faltan'} <span className="text-primary">{groups.falta.length}</span> {groups.falta.length === 1 ? 'mes' : 'meses'} por pagar. Toca el que vas a pagar 👇
+                          </p>
+                        ) : nothingPending ? (
+                          <p className="rounded-xl border border-primary/20 bg-primary/10 px-4 py-2.5 text-sm font-bold text-primary">🎉 ¡Estás al día! No tienes meses pendientes.</p>
+                        ) : (
+                          <p className="rounded-xl border border-warning/30 bg-warning/10 px-4 py-2.5 text-sm font-semibold text-foreground">Tus pagos están en revisión. Te avisaremos cuando los aprueben.</p>
+                        )}
+
+                        {groups.falta.length > 0 && (
+                          <div>
+                            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">Te falta pagar</p>
+                            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">{groups.falta.map(c => SelectableCard(c, true))}</div>
+                          </div>
+                        )}
+
+                        {groups.revision.length > 0 && (
+                          <div>
+                            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">En revisión (ya los enviaste)</p>
+                            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">{groups.revision.map(c => LockedCard(c, 'revision'))}</div>
+                          </div>
+                        )}
+
+                        {groups.pagado.length > 0 && (
+                          <div>
+                            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">Ya pagados ✓</p>
+                            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">{groups.pagado.map(c => LockedCard(c, 'pagado'))}</div>
+                          </div>
+                        )}
+
+                        {groups.otro.length > 0 && (
+                          <details open={groups.falta.length === 0} className="rounded-xl border border-border bg-muted/20 px-3 py-2.5">
+                            <summary className="cursor-pointer text-xs font-bold uppercase tracking-wide text-muted-foreground">Otros conceptos ({groups.otro.length})</summary>
+                            <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">{groups.otro.map(c => SelectableCard(c, false))}</div>
+                          </details>
+                        )}
+                      </div>
+                    );
+                  })()
                 )}
                 {errors.concept_id?.message && <p className="mt-2 text-sm text-destructive">{errors.concept_id.message}</p>}
               </div>
