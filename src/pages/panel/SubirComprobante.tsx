@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Upload, ArrowLeft, Clock, CheckCircle2 } from 'lucide-react';
+import { Upload, ArrowLeft, Clock, CheckCircle2, GraduationCap, Camera, Calendar, Check } from 'lucide-react';
 import { DataAuthorizationModal } from '@/components/DataAuthorizationModal';
 import type { Student, PaymentConcept } from '@/lib/types';
 import logoTamborines from '@/assets/logo-tamborines.jpg';
@@ -212,6 +212,7 @@ export default function SubirComprobante() {
 
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<PaymentUploadInput>({
     resolver: zodResolver(paymentUploadSchema),
+    defaultValues: { reason: 'mensualidad' },
   });
 
   const getMissingSubmissionIssues = (formErrors?: FieldErrors<PaymentUploadInput>) => {
@@ -662,62 +663,99 @@ const loadStudents = async () => {
 
         <Card className="w-full">
           <CardContent className="pt-5 sm:pt-6 px-4 sm:px-6">
-            <form onSubmit={handleSubmit(onSubmit, handleInvalidSubmit)} className="space-y-5 sm:space-y-6">
-              {/* Estudiantes */}
-              <div>
-                <Label className="text-sm sm:text-base">Estudiantes *</Label>
-                <MultiSelectEstudiante
-                  students={students}
-                  selected={selectedStudentIds}
-                  onChange={handleStudentChange}
-                  error={errors.student_id?.message}
-                />
+            <form onSubmit={handleSubmit(onSubmit, handleInvalidSubmit)} className="space-y-7">
+              {/* Guía sencilla para los papás */}
+              <div className="rounded-2xl bg-primary/5 border border-primary/20 p-4">
+                <p className="text-sm font-bold text-foreground">¿Cómo registrar tu pago? Es fácil:</p>
+                <p className="mt-1 text-sm text-muted-foreground leading-relaxed">
+                  Toca tu <strong>hijo/a</strong>, luego el <strong>mes</strong> que pagaste, adjunta la <strong>foto del comprobante</strong> y presiona <strong>Enviar</strong>. ¡Listo!
+                </p>
               </div>
 
-              {/* Conceptos/Meses */}
+              {/* PASO 1 · Estudiante */}
               <div>
-                <Label className="text-sm sm:text-base">Conceptos/Meses *</Label>
-                <MultiSelectConcepto
-                  concepts={concepts}
-                  selected={selectedConceptIds}
-                  onChange={handleConceptsChange}
-                  error={errors.concept_id?.message}
-                />
+                <div className="mb-3 flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-extrabold">1</span>
+                  <Label className="text-base font-bold">¿De quién es el pago?</Label>
+                </div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {students.map(s => {
+                    const active = selectedStudentIds.includes(s.id);
+                    return (
+                      <button
+                        type="button"
+                        key={s.id}
+                        onClick={() => handleStudentChange(active ? selectedStudentIds.filter(id => id !== s.id) : [...selectedStudentIds, s.id])}
+                        className={`flex items-center gap-3 rounded-2xl border-2 p-4 text-left transition-all ${
+                          active ? 'border-primary bg-primary/10 shadow-soft-sm' : 'border-border bg-background hover:border-primary/40 hover:bg-muted/40'
+                        }`}
+                      >
+                        <span className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl ${active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
+                          <GraduationCap className="h-6 w-6" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-bold text-sm">{s.full_name}</span>
+                          <span className="block truncate text-xs text-muted-foreground">Doc: {s.document_id}</span>
+                        </span>
+                        {active && <Check className="h-5 w-5 flex-shrink-0 text-primary" />}
+                      </button>
+                    );
+                  })}
+                </div>
+                {errors.student_id?.message && <p className="mt-2 text-sm text-destructive">{errors.student_id.message}</p>}
               </div>
 
-              {/* Razón del pago */}
+              {/* PASO 2 · Mes / Concepto */}
               <div>
-                <Label className="text-sm sm:text-base">Razón del pago *</Label>
-                <Select onValueChange={v => setValue('reason', v as PaymentUploadInput['reason'])}>
-                  <SelectTrigger className="mt-1">
-                    <SelectValue placeholder="Seleccionar razón" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="mensualidad">Mensualidad</SelectItem>
-                    <SelectItem value="inscripcion">Inscripción</SelectItem>
-                    <SelectItem value="otro">Otro</SelectItem>
-                  </SelectContent>
-                </Select>
-                {errors.reason && (
-                  <p className="text-xs sm:text-sm text-destructive mt-1">{errors.reason.message}</p>
+                <div className="mb-3 flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-extrabold">2</span>
+                  <Label className="text-base font-bold">¿Qué mes estás pagando?</Label>
+                </div>
+                {selectedStudentIds.length === 0 ? (
+                  <p className="rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">Primero elige a tu hijo/a arriba 👆</p>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    {concepts.map(c => {
+                      const active = selectedConceptIds.includes(c.id);
+                      return (
+                        <button
+                          type="button"
+                          key={c.id}
+                          onClick={() => handleConceptsChange(active ? selectedConceptIds.filter(id => id !== c.id) : [...selectedConceptIds, c.id])}
+                          className={`flex items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-3 text-left transition-all ${
+                            active ? 'border-primary bg-primary/10 shadow-soft-sm' : 'border-border bg-background hover:border-primary/40 hover:bg-muted/40'
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <Calendar className={`h-4 w-4 flex-shrink-0 ${active ? 'text-primary' : 'text-muted-foreground'}`} />
+                            <span className="truncate text-sm font-semibold">{c.name}</span>
+                          </span>
+                          {active && <Check className="h-4 w-4 flex-shrink-0 text-primary" />}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
+                {errors.concept_id?.message && <p className="mt-2 text-sm text-destructive">{errors.concept_id.message}</p>}
               </div>
 
-              {/* Montos por estudiante */}
-              {selectedStudentIds.length > 0 && (
-                <div className="border rounded-lg p-3 sm:p-4 bg-muted/50">
-                  <h3 className="font-semibold mb-3 text-xs sm:text-sm">Monto a pagar por estudiante</h3>
-                  <div className="space-y-3">
+              {/* Monto (se calcula solo; el papá solo confirma) */}
+              {selectedStudentIds.length > 0 && selectedConceptIds.length > 0 && (
+                <div className="rounded-2xl border-2 border-primary/20 bg-primary/5 p-4">
+                  <p className="text-sm font-bold text-foreground">Monto que pagaste</p>
+                  <div className="mt-3 space-y-3">
                     {selectedStudentIds.map(studentId => {
                       const student = students.find(s => s.id === studentId);
                       const amount = studentPaymentAmounts[studentId] || 0;
                       return (
-                        <div key={studentId} className="flex flex-col sm:flex-row items-start sm:items-end gap-2 sm:gap-3">
-                          <div className="flex-1 w-full min-w-0">
-                            <Label className="text-xs text-muted-foreground">{student?.full_name}</Label>
-                            <Input 
-                              type="number" 
-                              step="any" 
+                        <div key={studentId} className="flex items-center gap-3">
+                          <Label className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{student?.full_name}</Label>
+                          <div className="flex items-center gap-1 rounded-xl border-2 border-input bg-background px-3 focus-within:border-primary">
+                            <span className="text-base font-bold text-muted-foreground">$</span>
+                            <Input
+                              type="number"
+                              inputMode="numeric"
+                              step="any"
                               value={amount}
                               onChange={e => {
                                 const newAmounts = { ...studentPaymentAmounts, [studentId]: parseFloat(e.target.value) || 0 };
@@ -725,45 +763,46 @@ const loadStudents = async () => {
                                 const totalAmount = Object.values(newAmounts).reduce((sum, a) => sum + a, 0);
                                 setValue('amount', totalAmount);
                               }}
-                              className="mt-1 text-sm"
-                              placeholder="0" 
+                              className="h-12 w-28 border-0 bg-transparent px-1 text-right text-base font-bold shadow-none focus-visible:ring-0"
+                              placeholder="0"
                             />
-                          </div>
-                          <div className="text-right text-xs sm:text-sm font-medium flex-shrink-0">
-                            ${amount.toLocaleString('es-CO')}
                           </div>
                         </div>
                       );
                     })}
                   </div>
-                  <div className="border-t mt-3 pt-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 font-semibold text-sm">
-                    <span>Total:</span>
-                    <span>${Object.values(studentPaymentAmounts).reduce((a, b) => a + b, 0).toLocaleString('es-CO')}</span>
+                  <div className="mt-3 flex items-center justify-between border-t border-primary/20 pt-3">
+                    <span className="text-sm font-bold">Total a registrar</span>
+                    <span className="text-xl font-extrabold text-primary">${Object.values(studentPaymentAmounts).reduce((a, b) => a + b, 0).toLocaleString('es-CO')}</span>
                   </div>
+                  <p className="mt-2 text-xs text-muted-foreground">Si el valor no es correcto, tócalo y cámbialo.</p>
                 </div>
               )}
 
-              {/* Comprobante */}
+              {/* PASO 3 · Comprobante */}
               <div>
-                <Label className="text-sm sm:text-base">Comprobante (PDF, JPG, PNG - máx 50MB) *</Label>
+                <div className="mb-3 flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-extrabold">3</span>
+                  <Label className="text-base font-bold">Adjunta la foto del comprobante</Label>
+                </div>
                 <label
-                  className={`mt-1 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-all duration-200 ${
-                    file ? 'border-primary/50 bg-primary/5' : 'border-border hover:border-primary/50 hover:bg-muted/40'
+                  className={`flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-4 py-8 text-center transition-all duration-200 ${
+                    file ? 'border-primary bg-primary/10' : 'border-primary/40 bg-primary/5 hover:border-primary hover:bg-primary/10'
                   }`}
                 >
                   <span
-                    className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
-                      file ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
+                    className={`flex h-16 w-16 items-center justify-center rounded-2xl transition-colors ${
+                      file ? 'bg-primary text-primary-foreground' : 'bg-primary/15 text-primary'
                     }`}
                   >
-                    {file ? <CheckCircle2 className="h-5 w-5" /> : <Upload className="h-5 w-5" />}
+                    {file ? <CheckCircle2 className="h-8 w-8" /> : <Camera className="h-8 w-8" />}
                   </span>
                   {file ? (
-                    <span className="text-sm font-medium text-primary">Archivo seleccionado — toca para cambiar</span>
+                    <span className="text-base font-bold text-primary">¡Foto lista! Toca para cambiarla</span>
                   ) : (
                     <>
-                      <span className="text-sm font-medium text-foreground">Toca para seleccionar tu comprobante</span>
-                      <span className="text-xs text-muted-foreground">PDF, JPG o PNG · máximo 50MB</span>
+                      <span className="text-base font-bold text-foreground">Toca aquí para tomar o elegir la foto</span>
+                      <span className="text-sm text-muted-foreground">Puedes usar la cámara o una foto que ya tengas</span>
                     </>
                   )}
                   <input
@@ -774,7 +813,7 @@ const loadStudents = async () => {
                   />
                 </label>
                 {file && (
-                  <div className="mt-2 flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-sm text-primary">
+                  <div className="mt-2 flex items-center gap-2 rounded-xl border border-primary/40 bg-primary/5 px-3 py-2.5 text-sm text-primary">
                     <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
                     <span className="truncate font-medium">{file.name}</span>
                     <span className="ml-auto flex-shrink-0 text-xs text-primary/80">{formatFileSize(file.size)}</span>
@@ -782,21 +821,34 @@ const loadStudents = async () => {
                 )}
               </div>
 
-              {/* Observaciones */}
-              <div>
-                <Label className="text-sm sm:text-base">Observaciones (opcional)</Label>
-                <Textarea 
-                  {...register('note')} 
-                  placeholder="Alguna nota adicional..." 
-                  className="mt-1 text-sm min-h-[100px]" 
-                />
-              </div>
+              {/* Opcional: tipo de pago y nota (plegable, para no asustar) */}
+              <details className="rounded-xl border border-border bg-muted/30 px-4 py-3">
+                <summary className="cursor-pointer text-sm font-semibold text-muted-foreground">Opciones avanzadas (normalmente no las necesitas)</summary>
+                <div className="mt-3 space-y-3">
+                  <div>
+                    <Label className="text-sm">Tipo de pago</Label>
+                    <Select defaultValue="mensualidad" onValueChange={v => setValue('reason', v as PaymentUploadInput['reason'])}>
+                      <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="mensualidad">Mensualidad</SelectItem>
+                        <SelectItem value="inscripcion">Inscripción</SelectItem>
+                        <SelectItem value="otro">Otro</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {errors.reason && <p className="mt-1 text-sm text-destructive">{errors.reason.message}</p>}
+                  </div>
+                  <div>
+                    <Label className="text-sm">Nota para el colegio (opcional)</Label>
+                    <Textarea {...register('note')} placeholder="Ej: pagué por Nequi el día 5" className="mt-1 text-sm min-h-[80px]" />
+                  </div>
+                </div>
+              </details>
 
-              {/* Botón de envío */}
-              <Button type="submit" className="w-full font-bold py-2.5 sm:py-3 text-sm sm:text-base h-auto" disabled={loading}>
-                <Upload className="h-4 w-4 mr-2 flex-shrink-0" />
-                {loading ? 'Enviando...' : 'Enviar Comprobante'}
+              {/* Botón de envío grande */}
+              <Button type="submit" className="w-full rounded-2xl py-4 text-lg font-extrabold h-auto shadow-soft-md" disabled={loading}>
+                {loading ? 'Enviando tu pago...' : <><CheckCircle2 className="mr-2 h-6 w-6 flex-shrink-0" /> Enviar mi pago</>}
               </Button>
+              <p className="text-center text-xs text-muted-foreground">El colegio revisará tu pago y lo aprobará. Te avisaremos.</p>
             </form>
           </CardContent>
         </Card>
