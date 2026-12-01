@@ -1015,9 +1015,12 @@ const loadStudents = async () => {
                               type="number"
                               inputMode="numeric"
                               step="any"
-                              value={amount}
+                              // En 0 dejamos el campo VACÍO (solo el "0" de guía), así al
+                              // escribir 300000 no queda "0300000" ni toca borrar el 0.
+                              value={amount === 0 ? '' : amount}
                               onChange={e => {
-                                const newAmounts = { ...studentPaymentAmounts, [studentId]: parseFloat(e.target.value) || 0 };
+                                const parsed = parseFloat(e.target.value);
+                                const newAmounts = { ...studentPaymentAmounts, [studentId]: Number.isFinite(parsed) ? parsed : 0 };
                                 setStudentPaymentAmounts(newAmounts);
                                 const totalAmount = Object.values(newAmounts).reduce((sum, a) => sum + a, 0);
                                 setValue('amount', totalAmount);
