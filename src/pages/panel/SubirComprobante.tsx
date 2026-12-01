@@ -786,36 +786,44 @@ const loadStudents = async () => {
                   </div>
                 )}
 
-                {/* Buscador escribible: el papá escribe el nombre y aparece */}
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    value={studentQuery}
-                    onChange={e => setStudentQuery(e.target.value)}
-                    placeholder="Escribe el nombre de tu hijo/a para buscarlo..."
-                    className="h-14 rounded-2xl border-2 pl-11 text-base"
-                    autoComplete="off"
-                  />
-                </div>
+                {/* Instrucción clara: la persona del test no sabía que debía TOCAR. */}
+                <p className="mb-3 text-sm font-semibold text-foreground">
+                  {students.length > 6 ? 'Escribe y toca el nombre de tu hijo/a:' : 'Toca el nombre de tu hijo/a para elegirlo:'}
+                </p>
 
-                {/* Resultados del buscador */}
+                {/* Buscador SOLO cuando hay muchos (admin). Los papás con pocos
+                    hijos ven los botones directo, sin tener que escribir nada. */}
+                {students.length > 6 && (
+                  <div className="relative mb-3">
+                    <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={studentQuery}
+                      onChange={e => setStudentQuery(e.target.value)}
+                      placeholder="Escribe el nombre para buscarlo..."
+                      className="h-14 rounded-2xl border-2 pl-11 text-base"
+                      autoComplete="off"
+                    />
+                  </div>
+                )}
+
+                {/* Lista de estudiantes como botones grandes y obvios */}
                 {(() => {
                   const q = studentQuery.trim().toLowerCase();
-                  const many = students.length > 8;
-                  const list = q
+                  const many = students.length > 6;
+                  const list = (many && q)
                     ? students.filter(s =>
                         s.full_name.toLowerCase().includes(q) ||
                         (s.document_id || '').toLowerCase().includes(q))
                     : (many ? [] : students);
 
-                  if (!q && many) {
-                    return <p className="mt-3 rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">Empieza a escribir el nombre y aparecerá aquí.</p>;
+                  if (many && !q) {
+                    return <p className="rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">Empieza a escribir el nombre y aparecerá aquí.</p>;
                   }
-                  if (q && list.length === 0) {
-                    return <p className="mt-3 rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">No encontramos a nadie con “{studentQuery}”. Revisa cómo se escribe el nombre.</p>;
+                  if (many && q && list.length === 0) {
+                    return <p className="rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">No encontramos a nadie con “{studentQuery}”. Revisa cómo se escribe el nombre.</p>;
                   }
                   return (
-                    <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       {list.map(s => {
                         const active = selectedStudentIds.includes(s.id);
                         return (
@@ -837,7 +845,10 @@ const loadStudents = async () => {
                               <span className="block truncate font-bold text-sm">{s.full_name}</span>
                               <span className="block truncate text-xs text-muted-foreground">Doc: {s.document_id}</span>
                             </span>
-                            {active && <Check className="h-5 w-5 flex-shrink-0 text-primary" />}
+                            {/* Círculo de selección: vacío = se puede elegir, verde = elegido */}
+                            <span className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border-2 transition-colors ${active ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40 text-transparent'}`}>
+                              <Check className="h-4 w-4" />
+                            </span>
                           </button>
                         );
                       })}
@@ -1046,9 +1057,12 @@ const loadStudents = async () => {
                       <span className="text-sm text-muted-foreground">Puedes usar la cámara o una foto que ya tengas</span>
                     </>
                   )}
+                  {/* Solo tipos MIME (sin lista de extensiones): así Android muestra
+                      la GALERÍA completa. Mezclar extensiones hacía que algunos
+                      celulares no dejaran elegir fotos ya guardadas. */}
                   <input
                     type="file"
-                    accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.heic,.heif,.webp"
+                    accept="image/*,application/pdf"
                     onChange={e => setFile(e.target.files?.[0] || null)}
                     className="sr-only"
                   />
