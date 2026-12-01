@@ -13,12 +13,11 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Upload, ArrowLeft, Clock, CheckCircle2, GraduationCap, Camera, Calendar, Check, Search, X } from 'lucide-react';
+import { ArrowLeft, Clock, CheckCircle2, GraduationCap, Camera, Calendar, Check, Search, X } from 'lucide-react';
 import { DataAuthorizationModal } from '@/components/DataAuthorizationModal';
 import type { Student, PaymentConcept } from '@/lib/types';
 import logoTamborines from '@/assets/logo-tamborines.jpg';
 import { PaymentFloatingButton } from '@/components/PaymentFloatingButton';
-import { PageHeader } from '@/components/layout/PageHeader';
 
 
 // Multi-select para estudiantes
@@ -455,6 +454,15 @@ const loadStudents = async () => {
     }
   };
 
+  // Si el papá tiene UN SOLO hijo, lo elegimos automáticamente para que no tenga
+  // que tocar nada en el Paso 1 (los papás del test no sabían que debían tocar).
+  useEffect(() => {
+    if (students.length === 1 && selectedStudentIds.length === 0) {
+      handleStudentChange([students[0].id]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [students]);
+
 
   // Cuando cambia la selección de conceptos/meses
   const handleConceptsChange = (conceptIds: string[]) => {
@@ -746,7 +754,12 @@ const loadStudents = async () => {
           <ArrowLeft className="mr-1 h-4 w-4 flex-shrink-0" /> Volver al panel
         </Link>
 
-        <PageHeader title="Subir Comprobante de Pago" subtitle="Adjunta el soporte y registra tu pago" icon={Upload} />
+        {/* Título simple de la página (sin ícono ni recuadro, para que NO parezca
+            un botón de acción como el de "Subir Comprobante" del panel). */}
+        <div>
+          <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">Registra tu pago</h1>
+          <p className="text-sm text-muted-foreground">Sigue estos 3 pasos y envía tu comprobante.</p>
+        </div>
 
         <Card className="w-full">
           <CardContent className="pt-5 sm:pt-6 px-4 sm:px-6">
@@ -1057,12 +1070,12 @@ const loadStudents = async () => {
                       <span className="text-sm text-muted-foreground">Puedes usar la cámara o una foto que ya tengas</span>
                     </>
                   )}
-                  {/* Solo tipos MIME (sin lista de extensiones): así Android muestra
-                      la GALERÍA completa. Mezclar extensiones hacía que algunos
-                      celulares no dejaran elegir fotos ya guardadas. */}
+                  {/* SOLO imágenes: así Android abre la GALERÍA directo (cámara +
+                      fotos guardadas). Al incluir PDF, el celular abría el explorador
+                      de "Archivos" y los papás no encontraban sus fotos/pantallazos. */}
                   <input
                     type="file"
-                    accept="image/*,application/pdf"
+                    accept="image/*"
                     onChange={e => setFile(e.target.files?.[0] || null)}
                     className="sr-only"
                   />
